@@ -1,0 +1,96 @@
+// src/routes/ProtectedRoute.tsx
+import React from 'react'
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { useSelector } from 'react-redux'
+import type { RootState } from '../app/store'
+// Home page import kept for reference; root now redirects to /shop
+import LoginPage from '../pages/LoginPage'
+// import Dashboard from '../pages/Dashboard'
+import Shop from '../pages/Shop'
+import Cart from '../pages/Cart'
+import Checkout from '../pages/Checkout'
+import OrderReceipt from '../pages/OrderReceipt'
+
+import AdminDashboard from '../pages/AdminDashboard'
+import SaleDashboard from '../pages/SaleDashboard'
+import OfflineSaleDashboard from '../pages/OfflineSaleDashboard'
+import InvoiceSettingsPage from '../pages/InvoiceSettingsPage'
+
+
+const RequireOffline: React.FC<{ children: React.ReactElement }> = ({ children }) => {
+  const token = useSelector((s: RootState) => s.auth.accessToken)
+  const user = useSelector((s: RootState) => s.auth.user)
+  if (!token) return <Navigate to="/login" replace />
+  if (!user || user.role !== 'offline') return <Navigate to="/shop" replace />
+  return children;
+}
+
+const RequireAuth: React.FC<{ children: React.ReactElement }> = ({ children }) => {
+  const token = useSelector((s: RootState) => s.auth.accessToken)
+  if (!token) return <Navigate to="/login" replace />
+  return children
+}
+
+const RequireAdmin: React.FC<{ children: React.ReactElement }> = ({ children }) => {
+  const token = useSelector((s: RootState) => s.auth.accessToken)
+  const user = useSelector((s: RootState) => s.auth.user)
+  if (!token) return <Navigate to="/login" replace />
+  if (!user || user.role !== 'admin') return <Navigate to="/shop" replace />
+  return children
+}
+
+const DashboardEntry: React.FC = () => {
+  const user = useSelector((s: RootState) => s.auth.user)
+  if (user && user.role === 'admin') return <Navigate to="/admin/dashboard" replace />
+  return <Navigate to="/shop" replace />
+}
+
+const AppRoutes: React.FC = () => {
+  return (
+    <Routes>
+      <Route path="/" element={<LoginPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/shop" element={<Shop />} />
+      <Route path="/cart" element={<Cart />} />
+      <Route path="/checkout" element={<Checkout />} />
+      <Route path="/order-receipt" element={<OrderReceipt />} />
+      <Route path="/invoice-settings" element={<InvoiceSettingsPage />} />
+      <Route
+        path="/dashboard"
+        element={
+          <RequireAuth>
+            <DashboardEntry />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/offline-sale"
+        element={
+          <RequireOffline>
+            <OfflineSaleDashboard />
+          </RequireOffline>
+        }
+      />
+      <Route
+        path="/admin/dashboard"
+        element={
+          <RequireAdmin>
+            <AdminDashboard />
+          </RequireAdmin>
+        }
+      />
+      <Route
+        path="/sales"
+        element={
+          <RequireAdmin>
+            <SaleDashboard />
+          </RequireAdmin>
+        }
+      />
+      {/* 404 */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
+
+export default AppRoutes

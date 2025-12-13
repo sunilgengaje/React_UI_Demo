@@ -1,0 +1,16 @@
+/* Full screen gradient background */
+.login-container {
+  height: 100vh;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  background: linear-gradient(135deg, #6d28d9, #3b82f6);
+  padding-right: 80px;
+}
+
+/* Card placed on right side */
+.login-right {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}

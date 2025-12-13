@@ -1,0 +1,894 @@
+import React, { useState, useEffect, useRef } from 'react'
+import jsPDF from 'jspdf'
+import Barcode from 'react-barcode'
+import BarcodeScannerComponent from 'react-qr-barcode-scanner'
+import { useSelector, useDispatch } from 'react-redux'
+import type { RootState } from '../app/store'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { logout } from '../features/auth/authSlice'
+import './Dashboard.css'
+import type { Product } from '../features/ecommerce/productSlice'
+import { updateProduct, removeProduct, addProduct } from '../features/ecommerce/productSlice'
+import { setOrderStatus } from '../features/ecommerce/orderSlice'
+import type { Order } from '../features/ecommerce/orderSlice'
+
+const AdminDashboard: React.FC = () => {
+  const navigate = useNavigate()
+  const dispatch = useDispatch()
+  const products = useSelector((s: RootState) => s.products.products)
+  const categories = useSelector((s: RootState) => s.products.categories)
+  const orders = useSelector((s: RootState) => s.orders.orders)
+  const user = useSelector((s: RootState) => s.auth.user)
+
+  // Stats calculations
+  const totalProducts = products.length
+  const totalOrders = orders.length
+  const totalSales = orders.reduce((sum, o) => sum + (o.total || 0), 0)
+  const pendingOrders = orders.filter(o => o.orderStatus === 'confirmed').length
+  const completedOrders = orders.filter(o => o.orderStatus === 'delivered').length
+  const cancelledOrders = orders.filter(o => o.orderStatus === 'cancelled').length
+  const avgOrderValue = totalOrders > 0 ? totalSales / totalOrders : 0
+
+  // Local state for admin modals/forms
+  const [showEditModal, setShowEditModal] = useState(false)
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
+  const [form, setForm] = useState({ name: '', category: '', price: 0, originalPrice: 0, discount: 0, description: '', barcode: '' })
+    // For download label after create
+    const [showDownloadLabel, setShowDownloadLabel] = useState(false)
+    const [downloadLabelProduct, setDownloadLabelProduct] = useState<Product | null>(null)
+    // Ref for barcode canvas
+    const barcodeCanvasRef = useRef<HTMLCanvasElement>(null)
+  const [isCreating, setIsCreating] = useState(false)
+  const [showOrderModal, setShowOrderModal] = useState(false)
+  const [showBarcodeScanner, setShowBarcodeScanner] = useState(false)
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
+  const location = useLocation();
+  const [activeTab, setActiveTab] = useState('overview');
+  const [newCategory, setNewCategory] = useState('')
+  const [showLabelModal, setShowLabelModal] = useState(false)
+  const [labelProduct, setLabelProduct] = useState<Product | null>(null)
+  const [allCategories, setAllCategories] = useState(categories)
+
+  const handleEditProduct = (product: Product) => {
+    setEditingProduct(product)
+    setForm({
+      name: product.name,
+      category: product.category,
+      price: product.price,
+      originalPrice: product.originalPrice,
+      discount: product.discount,
+      description: product.description || '',
+      barcode: product.barcode || ''
+    })
+    setShowEditModal(true)
+    setIsCreating(false)
+  }
+
+
+
+  // Auto-generate barcode for add product, and update on category change (add mode only)
+  useEffect(() => {
+    if (showEditModal && isCreating) {
+      setForm(f => ({ ...f, barcode: generateBarcode(f.category) }))
+    }
+    // eslint-disable-next-line
+  }, [showEditModal, isCreating])
+
+  // Regenerate barcode if category changes in add mode
+  useEffect(() => {
+    if (showEditModal && isCreating) {
+      setForm(f => ({ ...f, barcode: generateBarcode(f.category) }))
+    }
+    // eslint-disable-next-line
+  }, [form.category])
+
+  // Helper to generate a unique barcode
+  const generateBarcode = (category: string) => {
+    const catCode = category.replace(/\s+/g, '').toUpperCase().slice(0, 8)
+    const ts = Math.floor(Date.now() / 1000)
+    const rand = Math.floor(1000 + Math.random() * 9000)
+    return `${catCode}-${ts}-${rand}`
+  }
+
+  const handleSaveProduct = () => {
+    let barcode = form.barcode?.trim()
+    if (!barcode) {
+      const catCode = (form.category || 'GENERIC').replace(/\s+/g, '').toUpperCase().slice(0, 8)
+      const ts = Math.floor(Date.now() / 1000)
+      const rand = Math.floor(1000 + Math.random() * 9000)
+      barcode = `${catCode}-${ts}-${rand}`
+    }
+    if (isCreating) {
+      const newProduct = {
+        id: Date.now().toString(),
+        ...form,
+        barcode,
+        image: '📦',
+        rating: 4.5,
+        reviews: 0,
+        sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
+        colors: ['Black', 'White', 'Blue']
+      }
+      dispatch(addProduct(newProduct))
+      setDownloadLabelProduct(newProduct)
+      setShowDownloadLabel(true)
+    } else if (editingProduct) {
+      dispatch(updateProduct({
+        ...editingProduct,
+        ...form,
+        barcode
+      }))
+    }
+    setShowEditModal(false)
+    setForm({ name: '', category: '', price: 0, originalPrice: 0, discount: 0, description: '', barcode: '' })
+  }
+
+  const handleDeleteProduct = (id: string) => {
+    if (confirm('Are you sure you want to delete this product?')) {
+      dispatch(removeProduct(id))
+    }
+  }
+
+  const handleUpdateOrderStatus = (order: Order, status: 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled') => {
+    dispatch(setOrderStatus({ orderId: order.orderId, status }))
+    setShowOrderModal(false)
+  }
+
+  const handleLogout = () => {
+    dispatch(logout())
+    navigate('/login')
+  }
+
+  return (
+    <div className="dashboard-container">
+      {/* Header */}
+      <div className="dashboard-header">
+        <div className="header-left">
+          <h1>Admin Dashboard</h1>
+          <p className="header-subtitle">Welcome, {user?.email || 'Admin'} | Manage products, orders & system</p>
+        </div>
+        <div style={{ display: 'flex', gap: 12 }}>
+          <button className="logout-btn" onClick={handleLogout}>
+            Logout
+          </button>
+        </div>
+      </div>
+
+      {/* Stats Grid */}
+      <div className="stats-section">
+        <div className="stat-card">
+          <div className="stat-icon">📦</div>
+          <div className="stat-content">
+            <h3>Total Products</h3>
+            <p className="stat-number">{totalProducts}</p>
+            <small>Active in catalog</small>
+          </div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-icon">📊</div>
+          <div className="stat-content">
+            <h3>Total Orders</h3>
+            <p className="stat-number">{totalOrders}</p>
+            <small>{pendingOrders} pending</small>
+          </div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-icon">💰</div>
+          <div className="stat-content">
+            <h3>Total Sales</h3>
+            <p className="stat-number">${totalSales.toFixed(2)}</p>
+            <small>Revenue generated</small>
+          </div>
+        </div>
+      </div>
+
+      {/* Tab Navigation */}
+      <div className="tab-navigation">
+        <button
+          className={`tab-btn ${activeTab === 'overview' ? 'active' : ''}`}
+          onClick={() => setActiveTab('overview')}
+        >
+          📊 Overview
+        </button>
+        <button
+          className={`tab-btn ${activeTab === 'products' ? 'active' : ''}`}
+          onClick={() => setActiveTab('products')}
+        >
+          📦 Products
+        </button>
+        <button
+          className={`tab-btn ${activeTab === 'orders' ? 'active' : ''}`}
+          onClick={() => setActiveTab('orders')}
+        >
+          📋 Orders
+        </button>
+        <button
+          className={`tab-btn ${activeTab === 'users' ? 'active' : ''}`}
+          onClick={() => setActiveTab('users')}
+        >
+          👥 Users
+        </button>
+        <button
+          className={`tab-btn ${activeTab === 'analytics' ? 'active' : ''}`}
+          onClick={() => setActiveTab('analytics')}
+        >
+          📈 Analytics
+        </button>
+        <button
+          className={`tab-btn ${activeTab === 'settings' ? 'active' : ''}`}
+          onClick={() => setActiveTab('settings')}
+        >
+          ⚙️ Settings
+        </button>
+        <button
+          className={`tab-btn${location.pathname === '/sales' ? ' active' : ''}`}
+          onClick={() => navigate('/sales')}
+        >
+          💰 Sales
+        </button>
+      </div>
+
+      {/* Products Section */}
+      {activeTab === 'products' && (
+        <div className="admin-section">
+          <div className="section-header">
+            <h2>Product Management</h2>
+            <button
+              className="action-btn"
+              onClick={() => {
+                setForm({ name: '', category: 'Casual Wear', price: 0, originalPrice: 0, discount: 0, description: '' })
+                setEditingProduct(null)
+                setShowEditModal(true)
+                setIsCreating(true)
+              }}
+            >
+              + Add Product
+            </button>
+          </div>
+
+          <div className="products-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Category</th>
+                  <th>Price</th>
+                  <th>Discount</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {products.map((product) => (
+                  <tr key={product.id}>
+                    <td>{product.name}</td>
+                    <td>{product.category}</td>
+                    <td>${product.price}</td>
+                    <td>{product.discount}%</td>
+                    <td>
+                      <button
+                        className="edit-btn"
+                        onClick={() => handleEditProduct(product)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className="delete-btn"
+                        onClick={() => handleDeleteProduct(product.id)}
+                      >
+                        Delete
+                      </button>
+                      <button
+                        className="print-btn"
+                        onClick={() => {
+                          setLabelProduct(product)
+                          setShowLabelModal(true)
+                        }}
+                        style={{ marginLeft: 6 }}
+                      >
+                        Print Price Label
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                    {/* Price Label Modal */}
+                    {showLabelModal && labelProduct && (
+                      <div className="modal-overlay" onClick={() => setShowLabelModal(false)}>
+                        <div className="modal print-label-modal price-label-border" onClick={e => e.stopPropagation()} style={{ width: 350, textAlign: 'center' }}>
+                          <h3>Price Label</h3>
+                          <div style={{ margin: '12px 0' }}>
+                            <strong>{labelProduct.name}</strong>
+                            <div style={{ fontSize: 13, color: '#555' }}>{labelProduct.category}</div>
+                          </div>
+                          <div style={{ margin: '12px 0' }}>
+                            <Barcode value={labelProduct.barcode || ''} width={2} height={60} displayValue format="CODE128" />
+                          </div>
+                          <div style={{ fontSize: 18, fontWeight: 600, margin: '12px 0' }}>
+                            ${labelProduct.price}
+                          </div>
+                          <button className="save-btn" onClick={() => window.print()} style={{ marginRight: 8 }}>Print</button>
+                          <button className="cancel-btn print-hide" onClick={() => setShowLabelModal(false)}>Close</button>
+                        </div>
+                      </div>
+                    )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Orders Section */}
+      {activeTab === 'orders' && (
+        <div className="admin-section">
+          <div className="section-header">
+            <h2>Order Management</h2>
+          </div>
+
+          <div className="orders-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Items</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orders.map((order) => (
+                  <tr key={order.orderId}>
+                    <td>{order.orderId}</td>
+                    <td>{order.items?.length || 0}</td>
+                    <td>${order.total?.toFixed(2) || '0.00'}</td>
+                    <td>
+                      <span className={`status-badge status-${order.orderStatus}`}>
+                        {order.orderStatus}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        className="edit-btn"
+                        onClick={() => {
+                          setSelectedOrder(order)
+                          setShowOrderModal(true)
+                        }}
+                      >
+                        Update
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Users Section */}
+      {activeTab === 'users' && (
+        <div className="admin-section">
+          <div className="section-header">
+            <h2>User Management</h2>
+            <button className="action-btn">
+              + Add User
+            </button>
+          </div>
+          <div className="users-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>User ID</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Orders</th>
+                  <th>Total Spent</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1</td>
+                  <td>john@example.com</td>
+                  <td><span className="role-badge user">User</span></td>
+                  <td>5</td>
+                  <td>$2,450.00</td>
+                  <td>
+                    <button className="edit-btn">Edit</button>
+                    <button className="delete-btn">Remove</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td>2</td>
+                  <td>jane@example.com</td>
+                  <td><span className="role-badge user">User</span></td>
+                  <td>8</td>
+                  <td>$3,890.00</td>
+                  <td>
+                    <button className="edit-btn">Edit</button>
+                    <button className="delete-btn">Remove</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td>3</td>
+                  <td>mike@example.com</td>
+                  <td><span className="role-badge user">User</span></td>
+                  <td>3</td>
+                  <td>$1,200.00</td>
+                  <td>
+                    <button className="edit-btn">Edit</button>
+                    <button className="delete-btn">Remove</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Analytics Section */}
+      {activeTab === 'analytics' && (
+        <div className="admin-section">
+          <h2>Sales Analytics & Reports</h2>
+          <div className="analytics-grid">
+            <div className="analytics-card">
+              <h3>Sales Overview</h3>
+              <div className="metric">
+                <span className="metric-label">Total Revenue:</span>
+                <span className="metric-value">${totalSales.toFixed(2)}</span>
+              </div>
+              <div className="metric">
+                <span className="metric-label">Average Order Value:</span>
+                <span className="metric-value">${avgOrderValue.toFixed(2)}</span>
+              </div>
+              <div className="metric">
+                            <div className="modal-actions">
+                              <button type="submit" className="save-btn">
+                                {isCreating ? 'Create Product' : 'Update Product'}
+                              </button>
+                              <button
+                                type="button"
+                                className="cancel-btn"
+                                onClick={() => setShowEditModal(false)}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                <span className="metric-label">Delivered:</span>
+                <span className="metric-value">{completedOrders}</span>
+              </div>
+              <div className="metric">
+                <span className="metric-label">Cancelled:</span>
+                <span className="metric-value">{cancelledOrders}</span>
+              </div>
+            </div>
+
+            <div className="analytics-card">
+              <h3>Product Insights</h3>
+              <div className="metric">
+                <span className="metric-label">Total Products:</span>
+                <span className="metric-value">{totalProducts}</span>
+              </div>
+              <div className="metric">
+                <span className="metric-label">Categories:</span>
+                <span className="metric-value">{categories.length}</span>
+              </div>
+              <div className="metric">
+                <span className="metric-label">Avg Discount:</span>
+                <span className="metric-value">{(products.reduce((sum, p) => sum + p.discount, 0) / Math.max(totalProducts, 1)).toFixed(1)}%</span>
+              </div>
+            </div>
+
+            <div className="analytics-card">
+              <h3>Performance Metrics</h3>
+              <div className="metric">
+                <span className="metric-label">Conversion Rate:</span>
+                <span className="metric-value">24.5%</span>
+              </div>
+              <div className="metric">
+                <span className="metric-label">Customer Retention:</span>
+                <span className="metric-value">68.3%</span>
+              </div>
+              <div className="metric">
+                <span className="metric-label">Avg Satisfaction:</span>
+                <span className="metric-value">4.6/5.0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Settings Section */}
+      {activeTab === 'settings' && (
+        <div className="admin-section">
+          <h2>System Settings</h2>
+          <div className="settings-grid">
+            <div className="settings-card">
+              <h3>📂 Category Management</h3>
+              <div className="category-management">
+                <div className="add-category">
+                  <input
+                    type="text"
+                    placeholder="e.g., Formal Wear, Accessories, Footwear"
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                  />
+                  <button
+                    className="action-btn"
+                    onClick={() => {
+                      if (newCategory.trim() && !allCategories.includes(newCategory)) {
+                        setAllCategories([...allCategories, newCategory])
+                        setNewCategory('')
+                      } else if (allCategories.includes(newCategory)) {
+                        alert('This category already exists')
+                      } else {
+                        alert('Please enter a category name')
+                      }
+                    }}
+                  >
+                    + Add Category
+                  </button>
+                </div>
+                <small className="hint" style={{ marginTop: '8px', display: 'block' }}>Add new product categories to organize your catalog</small>
+
+                <div className="categories-list" style={{ marginTop: '16px' }}>
+                  <h4>Existing Categories ({allCategories.length})</h4>
+                  <div className="category-badges">
+                    {allCategories.map((cat, idx) => (
+                      <div key={idx} className="category-badge-item">
+                        <span>{cat}</span>
+                        <button
+                          className="remove-btn"
+                          onClick={() => {
+                            if (products.some(p => p.category === cat)) {
+                              alert(`Cannot delete "${cat}" - it has ${products.filter(p => p.category === cat).length} product(s)`)
+                            } else {
+                              setAllCategories(allCategories.filter(c => c !== cat))
+                            }
+                          }}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="settings-card">
+              <h3>Store Configuration</h3>
+              <div className="setting-item">
+                <label>Store Name</label>
+                <input type="text" defaultValue="Financial App Store" />
+              </div>
+              <div className="setting-item">
+                <label>Store Email</label>
+                <input type="email" defaultValue="store@financial-app.com" />
+              </div>
+              <div className="setting-item">
+                <label>Store Phone</label>
+                <input type="text" defaultValue="+1 (555) 123-4567" />
+              </div>
+              <button className="save-btn" style={{ marginTop: 'auto' }}>💾 Save Changes</button>
+            </div>
+
+            <div className="settings-card">
+              <h3>Notification Settings</h3>
+              <div className="setting-toggle">
+                <label>Email Notifications</label>
+                <input type="checkbox" defaultChecked />
+              </div>
+              <div className="setting-toggle">
+                <label>Order Alerts</label>
+                <input type="checkbox" defaultChecked />
+              </div>
+              <div className="setting-toggle">
+                <label>Low Stock Warnings</label>
+                <input type="checkbox" defaultChecked />
+              </div>
+              <button className="save-btn" style={{ marginTop: 'auto' }}>💾 Save Preferences</button>
+            </div>
+
+            <div className="settings-card">
+              <h3>Security Settings</h3>
+              <div className="setting-item">
+                <label>Current Password</label>
+                <input type="password" />
+              </div>
+              <div className="setting-item">
+                <label>New Password</label>
+                <input type="password" />
+              </div>
+              <div className="setting-item">
+                <label>Confirm Password</label>
+                <input type="password" />
+              </div>
+              <button className="save-btn" style={{ marginTop: 'auto' }}>🔐 Update Password</button>
+            </div>
+
+            <div className="settings-card">
+              <h3>Advanced Options</h3>
+              <div className="setting-item">
+                <label>Tax Rate (%)</label>
+                <input type="number" defaultValue="10" step="0.1" />
+              </div>
+              <div className="setting-item">
+                <label>Shipping Cost</label>
+                <input type="number" defaultValue="50" />
+              </div>
+              <div className="setting-item">
+                <label>Free Shipping Above</label>
+                <input type="number" defaultValue="500" />
+              </div>
+              <button className="save-btn" style={{ marginTop: 'auto' }}>⚙️ Update Configuration</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Overview Section */}
+      {activeTab === 'overview' && (
+        <div className="admin-section">
+          <h2>Dashboard Overview</h2>
+          <div className="overview-grid">
+            <div className="overview-card">
+              <h3>Quick Stats</h3>
+              <ul>
+                <li>Total Products: <strong>{totalProducts}</strong></li>
+                <li>Active Orders: <strong>{totalOrders}</strong></li>
+                <li>Pending Orders: <strong>{pendingOrders}</strong></li>
+                <li>Total Revenue: <strong>${totalSales.toFixed(2)}</strong></li>
+              </ul>
+            </div>
+            <div className="overview-card">
+              <h3>System Info</h3>
+              <ul>
+                <li>Admin User: <strong>{user?.email}</strong></li>
+                <li>Total Categories: <strong>{categories.length}</strong></li>
+                <li>Completed Orders: <strong>{orders.filter(o => o.orderStatus === 'delivered').length}</strong></li>
+                <li>Cancelled Orders: <strong>{orders.filter(o => o.orderStatus === 'cancelled').length}</strong></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Product Modal */}
+      {showEditModal && (
+        <div className="modal-overlay" onClick={() => setShowEditModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>{isCreating ? 'Add New Product' : 'Edit Product'}</h2>
+            <p className="modal-subtitle">{isCreating ? 'Create a new product and add it to your catalog' : 'Update the product information'}</p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!form.name.trim()) {
+                  alert('Please enter a product name')
+                  return
+                }
+                if (form.price <= 0) {
+                  alert('Price must be greater than 0')
+                  return
+                }
+                handleSaveProduct()
+              }}
+            >
+              <div className="form-group">
+                <label>Product Name *</label>
+                <input
+                  type="text"
+                  placeholder="e.g., Casual Summer Dress, Premium Cotton T-Shirt"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  required
+                />
+                <small className="hint">Enter a descriptive product name (50 chars max recommended)</small>
+              </div>
+
+              <div className="form-group">
+                <label>Category *</label>
+                <select
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                  required
+                >
+                  <option value="">-- Select a Category --</option>
+                  {allCategories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+                <small className="hint">Select the appropriate category. Use Settings to manage categories.</small>
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Price (Current) *</label>
+                  <input
+                    type="number"
+                    placeholder="e.g., 1299"
+                    value={form.price}
+                    onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
+                    required
+                    min="1"
+                    step="0.01"
+                  />
+                  <small className="hint">Current selling price (in your currency)</small>
+                </div>
+
+                <div className="form-group">
+                  <label>Original Price</label>
+                  <input
+                    type="number"
+                    placeholder="e.g., 2499"
+                    value={form.originalPrice}
+                    onChange={(e) => setForm({ ...form, originalPrice: Number(e.target.value) })}
+                    min="0"
+                    step="0.01"
+                  />
+                  <small className="hint">Price before discount (for display only)</small>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Discount Percentage</label>
+                <input
+                  type="number"
+                  placeholder="e.g., 20"
+                  value={form.discount}
+                  onChange={(e) => setForm({ ...form, discount: Number(e.target.value) })}
+                  min="0"
+                  max="100"
+                  step="0.1"
+                />
+                <small className="hint">Discount percentage (0-100). Auto-calculated if original price is set.</small>
+              </div>
+
+              <div className="form-group">
+                <label>Description</label>
+                <textarea
+                  placeholder="e.g., Lightweight and comfortable summer dress perfect for casual outings. Made from breathable fabric, ideal for warm weather. Features adjustable straps and a flattering fit."
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  rows={4}
+                />
+                <small className="hint">Provide detailed information about the product (200 chars recommended)</small>
+              </div>
+
+
+              <div className="form-group">
+                <label>Barcode</label>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    value={form.barcode}
+                    readOnly
+                    style={{ background: '#f5f5f5', fontWeight: 600 }}
+                  />
+                  {/* Barcode SVG for UI, Canvas for PDF */}
+                  {form.barcode ? (
+                    <Barcode value={form.barcode} width={1.5} height={40} displayValue={false} />
+                  ) : (
+                    <span style={{ color: '#aaa', fontSize: 12 }}>Generating barcode…</span>
+                  )}
+                  {/* Hidden canvas for PDF export */}
+                  <canvas ref={barcodeCanvasRef} style={{ display: 'none' }} width={180} height={40} />
+                </div>
+                <small className="hint">Barcode is auto-generated and unique for each product</small>
+              </div>
+                                  {/* Download Price Label Modal (after create) */}
+                                  {showDownloadLabel && downloadLabelProduct && (
+                                    <div className="modal-overlay" onClick={() => setShowDownloadLabel(false)}>
+                                      <div className="modal" onClick={e => e.stopPropagation()} style={{ width: 350, textAlign: 'center' }}>
+                                        <h3>Download Price Label</h3>
+                                        <div style={{ margin: '12px 0' }}>
+                                          <strong>{downloadLabelProduct.name}</strong>
+                                          <div style={{ fontSize: 13, color: '#555' }}>{downloadLabelProduct.category}</div>
+                                        </div>
+                                        <div style={{ margin: '12px 0' }}>
+                                          {downloadLabelProduct.barcode ? (
+                                            <Barcode value={downloadLabelProduct.barcode} width={2} height={60} displayValue format="CODE128" />
+                                          ) : (
+                                            <span style={{ color: '#aaa', fontSize: 12 }}>Generating barcode…</span>
+                                          )}
+                                        </div>
+                                        <div style={{ fontSize: 18, fontWeight: 600, margin: '12px 0' }}>
+                                          ${downloadLabelProduct.price}
+                                        </div>
+                                        <button className="save-btn" onClick={async () => {
+                                          // Render barcode to canvas for PDF
+                                          const canvas = barcodeCanvasRef.current
+                                          if (canvas && downloadLabelProduct) {
+                                            // Dynamically import JsBarcode to render to canvas
+                                            const JsBarcode = (await import('jsbarcode')).default
+                                            // Clear canvas before drawing
+                                            const ctx = canvas.getContext('2d')
+                                            if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height)
+                                            // Draw barcode
+                                            JsBarcode(canvas, downloadLabelProduct.barcode || '', { width: 2, height: 40, displayValue: false })
+                                            // Wait a tick to ensure canvas is rendered
+                                            await new Promise(res => setTimeout(res, 100))
+                                            const doc = new jsPDF({ unit: 'pt', format: [220, 140] })
+                                            // Draw all details
+                                            doc.setFontSize(14)
+                                            doc.text(downloadLabelProduct.name, 16, 24)
+                                            doc.setFontSize(10)
+                                            doc.text(downloadLabelProduct.category, 16, 40)
+                                            // Add barcode image from canvas
+                                            const image64 = canvas.toDataURL('image/png')
+                                            doc.addImage(image64, 'PNG', 16, 48, 180, 40)
+                                            doc.setFontSize(16)
+                                            doc.text(`$${downloadLabelProduct.price}`, 16, 110)
+                                            doc.save(`${downloadLabelProduct.name}-label.pdf`)
+                                          }
+                                        }} style={{ marginRight: 8 }}>Download</button>
+                                        <button className="save-btn print-hide" style={{ marginRight: 8 }} onClick={() => {
+                                          window.print();
+                                        }}>Print</button>
+                                        <button className="cancel-btn print-hide" onClick={() => setShowDownloadLabel(false)}>Close</button>
+                                      </div>
+                                    </div>
+                                  )}
+                            <div className="form-group info-box">
+                              <strong>💡 Tips:</strong>
+                              <ul>
+                                <li>Use clear, descriptive product names</li>
+                                <li>Set both current and original prices for discount display</li>
+                                <li>Add detailed descriptions to improve SEO and customer understanding</li>
+                                <li>Organize products into proper categories</li>
+                              </ul>
+                            </div>
+                            <div className="modal-actions">
+                              <button type="submit" className="save-btn">
+                                {isCreating ? 'Create Product' : 'Update Product'}
+                              </button>
+                              <button
+                                type="button"
+                                className="cancel-btn"
+                                onClick={() => setShowEditModal(false)}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </form>
+                        </div>
+                      </div>
+
+                    )}
+
+      {/* Update Order Modal */}
+
+      {/* Update Order Modal */}
+      {showOrderModal && selectedOrder && (
+        <div className="modal-overlay" onClick={() => setShowOrderModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>Update Order Status</h2>
+            <p>Order ID: {selectedOrder.orderId}</p>
+            <p>Current Status: <strong>{selectedOrder.orderStatus}</strong></p>
+            <div className="order-actions">
+              {['confirmed', 'processing', 'shipped', 'delivered', 'cancelled'].map((status) => (
+                <button
+                  key={status}
+                  className={`status-btn ${selectedOrder.orderStatus === status ? 'active' : ''}`}
+                  onClick={() => handleUpdateOrderStatus(selectedOrder, status as 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled')}
+                >
+                  {status.charAt(0).toUpperCase() + status.slice(1)}
+                </button>
+              ))}
+            </div>
+            <button
+              className="cancel-btn"
+              onClick={() => setShowOrderModal(false)}
+              style={{ marginTop: '20px', width: '100%' }}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default AdminDashboard
