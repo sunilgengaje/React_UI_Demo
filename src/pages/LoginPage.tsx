@@ -1,4 +1,4 @@
-// src/pages/Login.tsx
+// src/pages/LoginPage.tsx
 import React, { useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { setCredentials } from '../features/auth/authSlice'
@@ -8,7 +8,7 @@ import Button from '../components/Button'
 import { validateLoginForm } from '../utils/validations'
 import '../LoginCard.css'
 
-const Login: React.FC = () => {
+const LoginPage: React.FC = () => {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const [username, setUsername] = useState('')
@@ -126,4 +126,4 @@ const Login: React.FC = () => {
   )
 }
 
-export default Login
+export default LoginPage

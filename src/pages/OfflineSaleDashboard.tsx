@@ -13,11 +13,11 @@ function getInvoiceSettings(): InvoiceSettings {
     logoUrl: '',
   };
 }
-import { useNavigate } from 'react-router-dom';
+// import { useNavigate } from 'react-router-dom';
 import React, { useState } from 'react';
 import jsPDF from 'jspdf';
 import Barcode from 'react-barcode';
-import BarcodeScannerComponent from 'react-qr-barcode-scanner';
+// import BarcodeScannerComponent from 'react-qr-barcode-scanner';
 
 import { useSelector } from 'react-redux';
 import { useAppDispatch } from '../hooks/reduxHooks';
@@ -27,19 +27,24 @@ import './Dashboard.css';
 
 const OfflineSaleDashboard: React.FC = () => {
   const dispatch = useAppDispatch();
-  const navigate = useNavigate();
+  // const navigate = useNavigate();
   const products = useSelector((s: RootState) => s.products.products);
-  const [barcode, setBarcode] = useState('');
-  const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
   const [foundProduct, setFoundProduct] = useState<any | null>(null);
+  // Barcode input state
+  const [barcodeInput, setBarcodeInput] = useState('');
+  const [barcodeError, setBarcodeError] = useState('');
+  const [showManualEntry, setShowManualEntry] = useState(false);
   // const [cart, setCart] = useState<any[]>([]); // (Unused for single sale now, but kept for bill history)
   const [showSaleForm, setShowSaleForm] = useState(false);
   const [pendingSaleProduct, setPendingSaleProduct] = useState<any | null>(null);
   const [customer, setCustomer] = useState({ name: '', mobile: '', paymentType: 'cash', utr: '' });
+
   const [bills, setBills] = useState<any[]>([]);
   const [showBarcodeCreate, setShowBarcodeCreate] = useState(false);
   const [barcodeProduct, setBarcodeProduct] = useState<any | null>(null);
   const [newBarcode, setNewBarcode] = useState('');
+
+
 
   // Utility: Generate a unique barcode (8-digit random number, not used by any product)
   function generateUniqueBarcode(): string {
@@ -50,29 +55,53 @@ const OfflineSaleDashboard: React.FC = () => {
     return code;
   }
 
+  // --- Bill Edit/Delete Logic ---
+  const [editingBill, setEditingBill] = useState<any | null>(null);
+  function handleDeleteBill(billId: string) {
+    setBills(bills => bills.filter(b => b.id !== billId));
+  }
+  function handleSaveBill() {
+    if (!editingBill) return;
+    setBills(bills => bills.map(b => b.id === editingBill.id ? editingBill : b));
+    setEditingBill(null);
+  }
 
-  // Find all products with the same barcode (case-insensitive, trimmed)
-  const handleLookup = () => {
-    const trimmedBarcode = barcode.trim().toLowerCase();
-    // Find by id or barcode
-    const matches = products.filter(
-      p =>
-        p.id === barcode.trim() ||
-        (p.barcode && p.barcode.trim().toLowerCase() === trimmedBarcode)
-    );
-    setFoundProduct(matches.length === 1 ? matches[0] : matches.length > 1 ? matches : null);
-  };
-
+  // Removed unused barcode/lookup logic
 
   return (
     <>
-      <div className="dashboard-container">
-        {/* Header with title and logout button */}
-        <div className="dashboard-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-          <h2 style={{ margin: 0 }}>Offline Sale Dashboard</h2>
+
+
+      <div className="dashboard-container" style={{
+        minHeight: '100vh',
+        width: '100vw',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'stretch',
+        background: '#f4f6fb',
+        padding: 0,
+        boxSizing: 'border-box',
+        overflowX: 'hidden',
+      }}>
+        {/* Header at the very top, centered */}
+        <div className="dashboard-header" style={{
+          width: '100%',
+          maxWidth: 1400,
+          margin: '32px auto 32px auto',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: '#fff',
+          borderRadius: 0,
+          boxShadow: '0 2px 12px rgba(0,0,0,0.06)',
+          padding: '28px 48px',
+          position: 'relative',
+          boxSizing: 'border-box',
+        }}>
+          <h2 style={{ margin: 0, fontWeight: 700, fontSize: 30, letterSpacing: 1, flex: 1, textAlign: 'center', color: '#2d2d2d' }}>Offline Sale Dashboard</h2>
           <button
             className="logout-btn"
-            style={{ padding: '8px 18px', background: '#e74c3c', color: 'white', border: 'none', borderRadius: 6, fontWeight: 600, cursor: 'pointer' }}
+            style={{ position: 'absolute', right: 32, top: 28, padding: '10px 22px', background: '#e74c3c', color: 'white', border: 'none', borderRadius: 8, fontWeight: 600, fontSize: 16, cursor: 'pointer', boxShadow: '0 1px 4px rgba(231,76,60,0.08)' }}
             onClick={() => {
               localStorage.removeItem('accessToken');
               window.location.href = '/login';
@@ -80,19 +109,243 @@ const OfflineSaleDashboard: React.FC = () => {
           >Log out</button>
         </div>
 
-        {/* Product List/Grid at the top */}
-        <div className="product-list" style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: 24,
-          marginBottom: 32,
-        }}>
+
+        {/* Product Lookup + Create Barcode Side by Side */}
+
+        <div
+          style={{
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'row',
+            alignItems: 'stretch',
+            justifyContent: 'center',
+            margin: '0 0 32px 0',
+            gap: 40,
+            boxSizing: 'border-box',
+            flexWrap: 'wrap',
+            padding: '0 32px',
+          }}
+        >
+          {/* Product Lookup Card */}
+          <div
+            style={{
+              flex: '0 1 380px',
+              minWidth: 320,
+              maxWidth: 420,
+              minHeight: 340,
+              padding: 28,
+              border: '1px solid #eee',
+              borderRadius: 16,
+              background: '#f7f8fa',
+              boxShadow: '0 2px 12px rgba(0,0,0,0.06)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto',
+            }}
+          >
+            <h3 style={{ marginBottom: 18, fontWeight: 600, fontSize: 22 }}>Product Lookup</h3>
+            {!showManualEntry ? (
+              <>
+                <input
+                  type="text"
+                  placeholder="Enter or scan barcode"
+                  value={barcodeInput}
+                  onChange={e => setBarcodeInput(e.target.value.replace(/[^0-9]/g, '').slice(0, 8))}
+                  style={{ fontSize: 18, padding: 10, width: '100%', marginBottom: 14, borderRadius: 6, border: '1px solid #ccc' }}
+                />
+                <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
+                  <button
+                    style={{ padding: '7px 18px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: 6, fontWeight: 500, cursor: 'pointer' }}
+                    onClick={() => {
+                      setBarcodeInput('');
+                      setBarcodeError('Scan feature not implemented.');
+                    }}
+                  >Scan Barcode</button>
+                </div>
+                <button
+                  style={{ padding: '7px 28px', background: '#2ecc40', color: 'white', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: 16, cursor: 'pointer', marginBottom: 8 }}
+                  onClick={() => {
+                    setBarcodeError('');
+                    if (!barcodeInput || barcodeInput.length < 4) {
+                      setBarcodeError('Please enter a valid barcode.');
+                      return;
+                    }
+                    const prod = products.find(p => p.barcode === barcodeInput);
+                    if (prod) {
+                      setFoundProduct(prod);
+                      setBarcodeError('');
+                    } else {
+                      setFoundProduct(null);
+                      setBarcodeError('Product not found. You can enter manually.');
+                    }
+                  }}
+                >Submit</button>
+                {barcodeError && <div style={{ color: 'red', marginTop: 4 }}>{barcodeError}</div>}
+              </>
+            ) : (
+              <>
+                <select
+                  style={{ fontSize: 18, padding: 10, width: '100%', marginBottom: 14, borderRadius: 6, border: '1px solid #ccc' }}
+                  value={foundProduct ? foundProduct.id : ''}
+                  onChange={e => {
+                    const selected = products.find(p => p.id === e.target.value);
+                    setFoundProduct(selected || null);
+                    setBarcodeError('');
+                  }}
+                >
+                  <option value="">-- Select Product --</option>
+                  {products.map(p => (
+                    <option key={p.id} value={p.id}>{p.name} (₹{p.price})</option>
+                  ))}
+                </select>
+                <button
+                  style={{ padding: '7px 18px', background: '#888', color: 'white', border: 'none', borderRadius: 6, fontWeight: 500, cursor: 'pointer', marginBottom: 8 }}
+                  onClick={() => setShowManualEntry(false)}
+                >Back to Barcode</button>
+              </>
+            )}
+          </div>
+          {/* Create Barcode Card beside Lookup */}
+          {showBarcodeCreate && barcodeProduct && (
+            <div
+              style={{
+                flex: '0 1 380px',
+                minWidth: 320,
+                maxWidth: 420,
+                minHeight: 340,
+                padding: 28,
+                border: '1px solid #eee',
+                borderRadius: 16,
+                background: '#fff',
+                boxShadow: '0 2px 12px rgba(0,0,0,0.06)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                margin: '0 auto',
+              }}
+            >
+              <h2 style={{ fontSize: 22, fontWeight: 600, marginBottom: 10 }}>Create Barcode</h2>
+              <p>Product: <b>{barcodeProduct.name}</b></p>
+              <input
+                type="text"
+                value={newBarcode}
+                onChange={e => setNewBarcode(e.target.value.replace(/[^0-9]/g, '').slice(0, 8))}
+                placeholder="Enter or generate 8-digit barcode"
+                style={{ marginBottom: 8, fontSize: 18, padding: 6, width: 180, borderRadius: 6, border: '1px solid #ccc' }}
+              />
+              <button
+                style={{ marginLeft: 8, padding: '6px 16px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: 5, fontWeight: 500, cursor: 'pointer' }}
+                onClick={() => setNewBarcode(generateUniqueBarcode())}
+              >Auto Generate</button>
+              {newBarcode && (
+                <div style={{ margin: '16px 0' }}>
+                  <Barcode value={newBarcode} height={60} width={2} fontSize={16} displayValue />
+                </div>
+              )}
+              <div style={{ marginTop: 12 }}>
+                <button
+                  className="save-btn"
+                  style={{ marginRight: 8, padding: '6px 16px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: 5, fontWeight: 500, cursor: 'pointer' }}
+                  disabled={newBarcode.length !== 8 || products.some(p => p.barcode === newBarcode)}
+                  onClick={() => {
+                    dispatch(updateProduct({ ...barcodeProduct, barcode: newBarcode }));
+                    setShowBarcodeCreate(false);
+                    setBarcodeProduct(null);
+                    setNewBarcode('');
+                    if (foundProduct && foundProduct.id === barcodeProduct.id) {
+                      setFoundProduct({ ...barcodeProduct, barcode: newBarcode });
+                    }
+                  }}
+                >Save Barcode</button>
+                <button className="cancel-btn" style={{ padding: '6px 16px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: 5, fontWeight: 500, cursor: 'pointer' }} onClick={() => {
+                  setShowBarcodeCreate(false);
+                  setBarcodeProduct(null);
+                  setNewBarcode('');
+                }}>Cancel</button>
+              </div>
+              {newBarcode.length === 8 && products.some(p => p.barcode === newBarcode) && (
+                <div style={{ color: 'red', marginTop: 8 }}>This barcode already exists. Please generate a unique one.</div>
+              )}
+            </div>
+          )}
+          {/* Selected Product Card beside Lookup (and Create Barcode) */}
+          {foundProduct && !Array.isArray(foundProduct) && !showBarcodeCreate && (
+            <div
+              style={{
+                flex: '0 1 380px',
+                minWidth: 320,
+                maxWidth: 420,
+                minHeight: 340,
+                padding: 28,
+                border: '1px solid #eee',
+                borderRadius: 16,
+                background: '#fff',
+                boxShadow: '0 2px 12px rgba(0,0,0,0.06)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                margin: '0 auto',
+              }}
+            >
+              <div style={{ fontSize: 32, marginBottom: 8 }}>{foundProduct.image}</div>
+              <h3>{foundProduct.name}</h3>
+              <p>Price: ₹{foundProduct.price}</p>
+              <p>Barcode: {foundProduct.barcode || 'N/A'}</p>
+              {foundProduct.barcode && (
+                <div style={{ margin: '12px 0' }}>
+                  <Barcode value={foundProduct.barcode} height={60} width={2} fontSize={16} displayValue />
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
+                {!foundProduct.barcode && (
+                  <button
+                    className="action-btn"
+                    style={{ padding: '6px 16px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: 5, fontWeight: 500, cursor: 'pointer' }}
+                    onClick={() => {
+                      setBarcodeProduct(foundProduct);
+                      setShowBarcodeCreate(true);
+                    }}
+                  >Create Barcode</button>
+                )}
+                <button
+                  className="save-btn"
+                  style={{ padding: '6px 16px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: 5, fontWeight: 500, cursor: 'pointer' }}
+                  onClick={() => {
+                    setPendingSaleProduct(foundProduct);
+                    setShowSaleForm(true);
+                  }}
+                  disabled={!foundProduct.barcode}
+                >Sale</button>
+              </div>
+              {!foundProduct.barcode && <div style={{ color: 'red', marginTop: 8 }}>Please create a barcode before selling.</div>}
+            </div>
+          )}
+        </div>
+
+        {/* Product Grid */}
+        <div
+          className="product-list"
+          style={{
+            width: '100%',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: 32,
+            margin: '0 0 32px 0',
+            background: 'transparent',
+            boxSizing: 'border-box',
+            padding: '0 32px',
+          }}
+        >
           {products.map((prod: any) => (
             <div key={prod.id} className="product-info" style={{
               border: '1px solid #eee',
-              borderRadius: 10,
-              padding: 16,
-              background: '#fafbfc',
+              borderRadius: 12,
+              padding: 18,
+              background: '#fff',
               boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
               display: 'flex',
               flexDirection: 'column',
@@ -166,74 +419,25 @@ const OfflineSaleDashboard: React.FC = () => {
           </div>
         )}
 
-        {Array.isArray(foundProduct) && foundProduct.length > 1 ? (
-          <div style={{ marginTop: 16 }}>
-            <h4>Multiple products found with this barcode:</h4>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-              {foundProduct.map((prod: any) => (
-                <div key={prod.id} className="product-info" style={{ border: '1px solid #eee', borderRadius: 8, padding: 12, minWidth: 220 }}>
-                  <div style={{ fontSize: 32, marginBottom: 8 }}>{prod.image}</div>
-                  <h3>{prod.name}</h3>
-                  <p>Price: ₹{prod.price}</p>
-                  <p>Barcode: {prod.barcode || 'N/A'}</p>
-                  <button className="action-btn" style={{ padding: '6px 16px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: 5, fontWeight: 500, cursor: 'pointer' }} onClick={() => setFoundProduct(prod)}>Add to Cart</button>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : foundProduct ? (
-          <div className="product-info" style={{ marginTop: 16 }}>
-            <div style={{ fontSize: 32, marginBottom: 8 }}>{foundProduct.image}</div>
-            <h3>{foundProduct.name}</h3>
-            <p>Price: ₹{foundProduct.price}</p>
-            <p>Barcode: {foundProduct.barcode || 'N/A'}</p>
-            {foundProduct.barcode && (
-              <div style={{ margin: '12px 0' }}>
-                <Barcode value={foundProduct.barcode} height={60} width={2} fontSize={16} displayValue />
+        {/* Only show these blocks if not rendering the selected product beside lookup */}
+        <>
+          {Array.isArray(foundProduct) && foundProduct.length > 1 ? (
+            <div style={{ marginTop: 16 }}>
+              <h4>Multiple products found with this barcode:</h4>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+                {foundProduct.map((prod: any) => (
+                  <div key={prod.id} className="product-info" style={{ border: '1px solid #eee', borderRadius: 8, padding: 12, minWidth: 220 }}>
+                    <div style={{ fontSize: 32, marginBottom: 8 }}>{prod.image}</div>
+                    <h3>{prod.name}</h3>
+                    <p>Price: ₹{prod.price}</p>
+                    <p>Barcode: {prod.barcode || 'N/A'}</p>
+                    <button className="action-btn" style={{ padding: '6px 16px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: 5, fontWeight: 500, cursor: 'pointer' }} onClick={() => setFoundProduct(prod)}>Add to Cart</button>
+                  </div>
+                ))}
               </div>
-            )}
-            {!foundProduct.barcode && (
-              <button
-                className="action-btn"
-                style={{ marginRight: 8, padding: '6px 16px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: 5, fontWeight: 500, cursor: 'pointer' }}
-                onClick={() => {
-                  setBarcodeProduct(foundProduct);
-                  setShowBarcodeCreate(true);
-                }}
-              >Create Barcode</button>
-            )}
-            <button
-              className="save-btn"
-              style={{ padding: '6px 16px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: 5, fontWeight: 500, cursor: 'pointer' }}
-              onClick={() => {
-                setPendingSaleProduct(foundProduct);
-                setShowSaleForm(true);
-              }}
-              disabled={!foundProduct.barcode}
-            >Sale</button>
-            {!foundProduct.barcode && <div style={{ color: 'red', marginTop: 8 }}>Please create a barcode before selling.</div>}
-          </div>
-        ) : (
-          <div style={{ marginTop: 16 }}>
-            <label htmlFor="manual-product-select">{barcode ? 'Product not found. Select manually:' : 'Select product to sell:'}</label>
-            <select
-              id="manual-product-select"
-              style={{ marginLeft: 8, minWidth: 200 }}
-              value={''}
-              onChange={e => {
-                const selected = products.find(p => p.id === e.target.value);
-                setFoundProduct(selected || null);
-              }}
-            >
-              <option value="">-- Select Product --</option>
-              {products.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.name} (₹{p.price})
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+            </div>
+          ) : null}
+        </>
 
         {/* Cart logic removed: single sale mode */}
         {showSaleForm && pendingSaleProduct && (
@@ -360,30 +564,92 @@ const OfflineSaleDashboard: React.FC = () => {
           </div>
         )}
 
-        <div style={{ marginTop: 32 }}>
-          <h3>Account (Bills)</h3>
-          <table style={{ width: '100%', background: 'white', borderRadius: 8 }}>
-            <thead>
-              <tr>
-                <th>Bill ID</th>
-                <th>Date</th>
-                <th>Customer</th>
-                <th>Total</th>
-                <th>Payment</th>
-              </tr>
-            </thead>
-            <tbody>
-              {bills.map(bill => (
-                <tr key={bill.id}>
-                  <td>{bill.id}</td>
-                  <td>{bill.date}</td>
-                  <td>{bill.customer.name}</td>
-                  <td>₹{bill.total}</td>
-                  <td>{bill.customer.paymentType === 'cash' ? 'Cash' : 'Online (' + bill.customer.utr + ')'}</td>
+        <div style={{
+          marginTop: 32,
+          width: '100%',
+          maxWidth: 1400,
+          marginLeft: 'auto',
+          marginRight: 'auto',
+          padding: '0 32px',
+          boxSizing: 'border-box',
+        }}>
+          <h3 style={{ fontWeight: 700, fontSize: 24, marginBottom: 18, color: '#2d2d2d' }}>Account (Bills)</h3>
+          <div style={{
+            background: '#fff',
+            borderRadius: 14,
+            boxShadow: '0 2px 12px rgba(0,0,0,0.06)',
+            overflow: 'hidden',
+            padding: 0,
+          }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 16 }}>
+              <thead style={{ background: 'linear-gradient(90deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
+                <tr>
+                  <th style={{ padding: '14px 8px', textAlign: 'left' }}>Bill ID</th>
+                  <th style={{ padding: '14px 8px', textAlign: 'left' }}>Date</th>
+                  <th style={{ padding: '14px 8px', textAlign: 'left' }}>Customer</th>
+                  <th style={{ padding: '14px 8px', textAlign: 'left' }}>Total</th>
+                  <th style={{ padding: '14px 8px', textAlign: 'left' }}>Payment</th>
+                  <th style={{ padding: '14px 8px', textAlign: 'center' }}>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {bills.map((bill, idx) => (
+                  <tr key={bill.id} style={{ borderBottom: '1px solid #eee', background: idx % 2 === 0 ? '#fafbfc' : '#fff' }}>
+                    <td style={{ padding: '12px 8px', fontWeight: 500 }}>{bill.id}</td>
+                    <td style={{ padding: '12px 8px' }}>{bill.date}</td>
+                    <td style={{ padding: '12px 8px' }}>{bill.customer.name}</td>
+                    <td style={{ padding: '12px 8px', fontWeight: 600 }}>₹{bill.total}</td>
+                    <td style={{ padding: '12px 8px' }}>{bill.customer.paymentType === 'cash' ? 'Cash' : `Online (${bill.customer.utr})`}</td>
+                    <td style={{ padding: '12px 8px', textAlign: 'center' }}>
+                      <button style={{ marginRight: 8, padding: '6px 14px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: 5, fontWeight: 500, cursor: 'pointer' }} onClick={() => setEditingBill(bill)}>Edit</button>
+                      <button style={{ padding: '6px 14px', background: '#e74c3c', color: 'white', border: 'none', borderRadius: 5, fontWeight: 500, cursor: 'pointer' }} onClick={() => handleDeleteBill(bill.id)}>Delete</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {/* Edit Bill Modal */}
+          {editingBill && (
+            <div className="modal-overlay" style={{ display: 'flex' }}>
+              <div className="modal" style={{ minWidth: 340, maxWidth: 420 }}>
+                <h2>Edit Bill</h2>
+                <label style={{ fontWeight: 500 }}>Customer Name</label>
+                <input
+                  type="text"
+                  value={editingBill.customer.name}
+                  onChange={e => setEditingBill({ ...editingBill, customer: { ...editingBill.customer, name: e.target.value } })}
+                  style={{ marginBottom: 8 }}
+                />
+                <label style={{ fontWeight: 500 }}>Product Name</label>
+                <input
+                  type="text"
+                  value={editingBill.items[0].name}
+                  onChange={e => setEditingBill({ ...editingBill, items: [{ ...editingBill.items[0], name: e.target.value }] })}
+                  style={{ marginBottom: 8 }}
+                />
+                <label style={{ fontWeight: 500 }}>Price</label>
+                <input
+                  type="number"
+                  value={editingBill.items[0].price}
+                  onChange={e => setEditingBill({ ...editingBill, items: [{ ...editingBill.items[0], price: Number(e.target.value) }] })}
+                  style={{ marginBottom: 8 }}
+                />
+                <label style={{ fontWeight: 500 }}>Quantity</label>
+                <input
+                  type="number"
+                  value={editingBill.items[0].quantity || 1}
+                  min={1}
+                  onChange={e => setEditingBill({ ...editingBill, items: [{ ...editingBill.items[0], quantity: Number(e.target.value) }], total: Number(e.target.value) * (editingBill.items[0].price || 0) })}
+                  style={{ marginBottom: 8 }}
+                />
+                <div style={{ marginTop: 12 }}>
+                  <button className="save-btn" style={{ marginRight: 8, padding: '6px 16px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: 5, fontWeight: 500, cursor: 'pointer' }} onClick={handleSaveBill}>Save</button>
+                  <button className="cancel-btn" style={{ padding: '6px 16px', background: '#888', color: 'white', border: 'none', borderRadius: 5, fontWeight: 500, cursor: 'pointer' }} onClick={() => setEditingBill(null)}>Cancel</button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </>
