@@ -1,5 +1,6 @@
+
+
 import React, { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 
 export interface InvoiceSettings {
   businessName: string;
@@ -14,7 +15,7 @@ export interface InvoiceSettings {
   stampUrl?: string;
 }
 
-const defaultSettings: InvoiceSettings = {
+export const defaultSettings: InvoiceSettings = {
   businessName: 'HAIR & SKIN SALON',
   owner: 'PANKAJ DANGE',
   phone: '90493 38568',
@@ -27,25 +28,31 @@ const defaultSettings: InvoiceSettings = {
   stampUrl: '',
 };
 
-
 const InvoiceSettingsPage: React.FC = () => {
-  const navigate = useNavigate();
   const [form, setForm] = useState<InvoiceSettings>(() => {
     const saved = localStorage.getItem('invoiceSettings');
     return saved ? JSON.parse(saved) : defaultSettings;
   });
   const [saved, setSaved] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const signatureInputRef = useRef<HTMLInputElement>(null);
+  const stampInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, key: keyof InvoiceSettings) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        setForm(f => ({ ...f, [key]: ev.target?.result as string }));
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   const handleSave = () => {
     localStorage.setItem('invoiceSettings', JSON.stringify(form));
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
-  };
-
-  const handleSaveAndGo = () => {
-    localStorage.setItem('invoiceSettings', JSON.stringify(form));
-    navigate('/offline-sale');
   };
 
   return (
@@ -88,20 +95,11 @@ const InvoiceSettingsPage: React.FC = () => {
             <input
               type="file"
               accept="image/*"
-              ref={fileInputRef}
+              ref={logoInputRef}
               style={{ display: 'none' }}
-              onChange={e => {
-                const file = e.target.files && e.target.files[0];
-                if (file) {
-                  const reader = new FileReader();
-                  reader.onload = ev => {
-                    setForm(f => ({ ...f, logoUrl: ev.target?.result as string }));
-                  };
-                  reader.readAsDataURL(file);
-                }
-              }}
+              onChange={e => handleFileChange(e, 'logoUrl')}
             />
-            <button type="button" className="save-btn" style={{ padding: '6px 16px', fontSize: 14 }} onClick={() => fileInputRef.current?.click()}>
+            <button type="button" className="save-btn" style={{ padding: '6px 16px', fontSize: 14 }} onClick={() => logoInputRef.current?.click()}>
               Select Logo
             </button>
             {form.logoUrl && (
@@ -115,17 +113,13 @@ const InvoiceSettingsPage: React.FC = () => {
             <input
               type="file"
               accept="image/*"
-              onChange={e => {
-                const file = e.target.files && e.target.files[0];
-                if (file) {
-                  const reader = new FileReader();
-                  reader.onload = ev => {
-                    setForm(f => ({ ...f, signatureUrl: ev.target?.result as string }));
-                  };
-                  reader.readAsDataURL(file);
-                }
-              }}
+              ref={signatureInputRef}
+              style={{ display: 'none' }}
+              onChange={e => handleFileChange(e, 'signatureUrl')}
             />
+            <button type="button" className="save-btn" style={{ padding: '6px 16px', fontSize: 14 }} onClick={() => signatureInputRef.current?.click()}>
+              Select Signature
+            </button>
             {form.signatureUrl && (
               <img src={form.signatureUrl} alt="Signature preview" style={{ height: 40, borderRadius: 4, border: '1px solid #ccc' }} />
             )}
@@ -137,17 +131,13 @@ const InvoiceSettingsPage: React.FC = () => {
             <input
               type="file"
               accept="image/*"
-              onChange={e => {
-                const file = e.target.files && e.target.files[0];
-                if (file) {
-                  const reader = new FileReader();
-                  reader.onload = ev => {
-                    setForm(f => ({ ...f, stampUrl: ev.target?.result as string }));
-                  };
-                  reader.readAsDataURL(file);
-                }
-              }}
+              ref={stampInputRef}
+              style={{ display: 'none' }}
+              onChange={e => handleFileChange(e, 'stampUrl')}
             />
+            <button type="button" className="save-btn" style={{ padding: '6px 16px', fontSize: 14 }} onClick={() => stampInputRef.current?.click()}>
+              Select Stamp
+            </button>
             {form.stampUrl && (
               <img src={form.stampUrl} alt="Stamp preview" style={{ height: 40, borderRadius: 4, border: '1px solid #ccc' }} />
             )}
@@ -155,7 +145,6 @@ const InvoiceSettingsPage: React.FC = () => {
         </div>
         <div style={{ display: 'flex', gap: 16, marginTop: 16 }}>
           <button className="save-btn" onClick={handleSave} style={{ flex: 1, background: '#4caf50', color: '#fff', fontWeight: 600, fontSize: 16, padding: '12px 0', borderRadius: 6 }}>Save</button>
-          <button className="save-btn" onClick={handleSaveAndGo} style={{ flex: 1, background: '#1976d2', color: '#fff', fontWeight: 600, fontSize: 16, padding: '12px 0', borderRadius: 6 }}>Save & Go to Offline Sale</button>
         </div>
         {saved && <div style={{ color: '#388e3c', textAlign: 'center', marginTop: 8 }}>Settings saved!</div>}
       </div>
@@ -163,5 +152,4 @@ const InvoiceSettingsPage: React.FC = () => {
   );
 };
 
-export { defaultSettings };
 export default InvoiceSettingsPage;

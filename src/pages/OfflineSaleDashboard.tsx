@@ -14,7 +14,8 @@ function getInvoiceSettings(): InvoiceSettings {
   };
 }
 // import { useNavigate } from 'react-router-dom';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import jsPDF from 'jspdf';
 import Barcode from 'react-barcode';
 // import BarcodeScannerComponent from 'react-qr-barcode-scanner';
@@ -25,24 +26,33 @@ import { updateProduct } from '../features/ecommerce/productSlice';
 import type { RootState } from '../app/store';
 import './Dashboard.css';
 
+
 const OfflineSaleDashboard: React.FC = () => {
+  const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  // const navigate = useNavigate();
   const products = useSelector((s: RootState) => s.products.products);
   const [foundProduct, setFoundProduct] = useState<any | null>(null);
   // Barcode input state
   const [barcodeInput, setBarcodeInput] = useState('');
   const [barcodeError, setBarcodeError] = useState('');
   const [showManualEntry, setShowManualEntry] = useState(false);
-  // const [cart, setCart] = useState<any[]>([]); // (Unused for single sale now, but kept for bill history)
   const [showSaleForm, setShowSaleForm] = useState(false);
   const [pendingSaleProduct, setPendingSaleProduct] = useState<any | null>(null);
   const [customer, setCustomer] = useState({ name: '', mobile: '', paymentType: 'cash', utr: '' });
-
   const [bills, setBills] = useState<any[]>([]);
   const [showBarcodeCreate, setShowBarcodeCreate] = useState(false);
   const [barcodeProduct, setBarcodeProduct] = useState<any | null>(null);
   const [newBarcode, setNewBarcode] = useState('');
+
+  // --- Invoice Settings State & Auto-Refresh ---
+  const [invoiceSettings, setInvoiceSettings] = useState<InvoiceSettings>(() => getInvoiceSettings());
+  useEffect(() => {
+    const handleFocus = () => {
+      setInvoiceSettings(getInvoiceSettings());
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, []);
 
 
 
@@ -99,6 +109,10 @@ const OfflineSaleDashboard: React.FC = () => {
           boxSizing: 'border-box',
         }}>
           <h2 style={{ margin: 0, fontWeight: 700, fontSize: 30, letterSpacing: 1, flex: 1, textAlign: 'center', color: '#2d2d2d' }}>Offline Sale Dashboard</h2>
+          <button
+            style={{ position: 'absolute', left: 32, top: 28, padding: '10px 22px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: 8, fontWeight: 600, fontSize: 16, cursor: 'pointer', boxShadow: '0 1px 4px rgba(102,126,234,0.08)' }}
+            onClick={() => navigate('/invoice-settings')}
+          >Print Settings</button>
           <button
             className="logout-btn"
             style={{ position: 'absolute', right: 32, top: 28, padding: '10px 22px', background: '#e74c3c', color: 'white', border: 'none', borderRadius: 8, fontWeight: 600, fontSize: 16, cursor: 'pointer', boxShadow: '0 1px 4px rgba(231,76,60,0.08)' }}
@@ -490,7 +504,7 @@ const OfflineSaleDashboard: React.FC = () => {
                   };
                   setBills([bill, ...bills]);
                   // Generate and print PDF using dynamic settings
-                  const settings = getInvoiceSettings();
+                  const settings = invoiceSettings;
                   // 5.5 x 8.5 inches = 140 x 216 mm
                   const doc = new jsPDF({
                     orientation: 'portrait',
