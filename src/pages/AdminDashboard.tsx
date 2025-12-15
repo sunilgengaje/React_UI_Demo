@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import PrintLabels from './PrintLabels';
 import jsPDF from 'jspdf'
 import Barcode from 'react-barcode'
 import BarcodeScannerComponent from 'react-qr-barcode-scanner'
@@ -221,12 +222,20 @@ const AdminDashboard: React.FC = () => {
           ⚙️ Settings
         </button>
         <button
-          className={`tab-btn${location.pathname === '/sales' ? ' active' : ''}`}
-          onClick={() => navigate('/sales')}
+          className={`tab-btn ${activeTab === 'printLabels' ? 'active' : ''}`}
+          onClick={() => setActiveTab('printLabels')}
         >
-          💰 Sales
+          🏷️ Print All Labels
         </button>
+        {/* Removed Sales tab */}
       </div>
+
+      {/* Print All Labels Section */}
+      {activeTab === 'printLabels' && (
+        <div className="admin-section">
+          <PrintLabels />
+        </div>
+      )}
 
       {/* Products Section */}
       {activeTab === 'products' && (
