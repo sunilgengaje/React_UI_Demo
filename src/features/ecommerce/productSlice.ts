@@ -1,19 +1,20 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 
 export interface Product {
-  id: string
-  name: string
-  category: string
-  price: number
-  originalPrice: number
-  discount: number
-  image: string
-  description: string
-  rating: number
-  reviews: number
-  sizes: string[]
-  colors: string[]
-  barcode?: string // Optional barcode for offline sale lookup
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+  originalPrice: number;
+  purchasePrice: number;
+  discount: number;
+  description?: string;
+  barcode: string;
+  color?: string;
+  is_set?: boolean;
+  sizes?: string[];
+  setCount?: number;
+  sizeQuantities?: Record<string, number>;
 }
 interface ProductState {
   products: Product[]

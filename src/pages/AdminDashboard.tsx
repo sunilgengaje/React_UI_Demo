@@ -2,23 +2,22 @@ import React, { useState, useEffect, useRef } from 'react'
 import PrintLabels from './PrintLabels';
 import jsPDF from 'jspdf'
 import Barcode from 'react-barcode'
-import BarcodeScannerComponent from 'react-qr-barcode-scanner'
+// import BarcodeScannerComponent from 'react-qr-barcode-scanner'
 import { useSelector, useDispatch } from 'react-redux'
 import type { RootState } from '../app/store'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { logout } from '../features/auth/authSlice'
 import './Dashboard.css'
 import type { Product } from '../features/ecommerce/productSlice'
 import { updateProduct, removeProduct } from '../features/ecommerce/productSlice'
 import { addProduct as addProductApi, getProducts } from '../api/products.api'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { setOrderStatus } from '../features/ecommerce/orderSlice'
 import type { Order } from '../features/ecommerce/orderSlice'
 
 const AdminDashboard: React.FC = () => {
   const navigate = useNavigate()
   const dispatch = useDispatch()
-  const queryClient = useQueryClient();
   const { data: products = [], refetch: refetchProducts } = useQuery({
     queryKey: ['products'],
     queryFn: getProducts
@@ -39,6 +38,7 @@ const AdminDashboard: React.FC = () => {
   // Local state for admin modals/forms
   const [showEditModal, setShowEditModal] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
+  const sizeOptions = ['XS','S','M','L','XL','XXL','3XL','4XL','5XL','6XL','7XL','8XL','9XL','10XL','Free Size'];
   const [form, setForm] = useState({
     name: '',
     category: '',
@@ -50,7 +50,9 @@ const AdminDashboard: React.FC = () => {
     barcode: '',
     color: '#000000',
     is_set: false,
-    sizes: [] as string[],
+    sizes: [] as string[], // for set mode: selected sizes
+    setCount: 1, // for set mode: number of sets
+    sizeQuantities: {} as Record<string, number>, // for non-set mode: {size: quantity}
   })
     // For download label after create
     const [showDownloadLabel, setShowDownloadLabel] = useState(false)
@@ -59,9 +61,7 @@ const AdminDashboard: React.FC = () => {
     const barcodeCanvasRef = useRef<HTMLCanvasElement>(null)
   const [isCreating, setIsCreating] = useState(false)
   const [showOrderModal, setShowOrderModal] = useState(false)
-  const [showBarcodeScanner, setShowBarcodeScanner] = useState(false)
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
-  const location = useLocation();
   const [activeTab, setActiveTab] = useState('overview');
   const [newCategory, setNewCategory] = useState('')
   const [showLabelModal, setShowLabelModal] = useState(false)
@@ -82,6 +82,8 @@ const AdminDashboard: React.FC = () => {
       color: product.color || '#000000',
       is_set: product.is_set || false,
       sizes: product.sizes || [],
+      setCount: product.setCount || 1,
+      sizeQuantities: product.sizeQuantities || {},
     })
     setShowEditModal(true)
     setIsCreating(false)
@@ -121,6 +123,23 @@ const AdminDashboard: React.FC = () => {
       const rand = Math.floor(1000 + Math.random() * 9000)
       barcode = `${catCode}-${ts}-${rand}`
     }
+    let sizes: string[] = [];
+    let sizeQuantities: Record<string, number> = {};
+    let setCount = 1;
+    if (form.is_set) {
+      sizes = form.sizes;
+      setCount = form.setCount;
+      // Each selected size counts as 1 per set, total quantity = sizes.length * setCount
+      sizeQuantities = {};
+      sizes.forEach(size => {
+        sizeQuantities[size] = setCount;
+      });
+    } else {
+      // Non-set: user enters quantity per size
+      sizeQuantities = form.sizeQuantities;
+      sizes = Object.keys(sizeQuantities).filter(size => sizeQuantities[size] > 0);
+      setCount = 1;
+    }
     if (isCreating) {
       const newProduct = {
         id: Date.now().toString(),
@@ -134,7 +153,9 @@ const AdminDashboard: React.FC = () => {
         barcode,
         color: form.color,
         is_set: form.is_set,
-        sizes: form.sizes,
+        sizes,
+        setCount,
+        sizeQuantities,
       }
       try {
         const created = await addProductApi(newProduct)
@@ -149,7 +170,10 @@ const AdminDashboard: React.FC = () => {
       dispatch(updateProduct({
         ...editingProduct,
         ...form,
-        barcode
+        barcode,
+        sizes,
+        setCount,
+        sizeQuantities,
       }))
     }
     setShowEditModal(false)
@@ -165,6 +189,8 @@ const AdminDashboard: React.FC = () => {
       color: '#000000',
       is_set: false,
       sizes: [],
+      setCount: 1,
+      sizeQuantities: {},
     })
   }
 
@@ -289,7 +315,7 @@ const AdminDashboard: React.FC = () => {
             <button
               className="action-btn"
               onClick={() => {
-                setForm({ name: '', category: 'Casual Wear', price: 0, originalPrice: 0, discount: 0, description: '' })
+                setForm({ name: '', category: 'Casual Wear', price: 0, originalPrice: 0, purchasePrice: 0, discount: 0, description: '', barcode: '', color: '#000000', is_set: false, sizes: [], setCount: 1, sizeQuantities: {} })
                 setEditingProduct(null)
                 setShowEditModal(true)
                 setIsCreating(true)
@@ -845,21 +871,117 @@ const AdminDashboard: React.FC = () => {
               </div>
 
               <div className="form-group">
-                <label>Sizes (multi-select)</label>
-                <select
-                  multiple
-                  value={form.sizes}
-                  onChange={e => {
-                    const options = Array.from(e.target.selectedOptions).map(opt => opt.value)
-                    setForm({ ...form, sizes: options })
-                  }}
-                  style={{ minHeight: 80 }}
-                >
-                  {['XS','S','M','L','XL','XXL','3XL','4XL','5XL','6XL','7XL','8XL','9XL','10XL','Free Size'].map(size => (
-                    <option key={size} value={size}>{size}</option>
-                  ))}
-                </select>
-                <small className="hint">Hold Ctrl/Cmd to select multiple sizes</small>
+                <label>Sizes & Quantity</label>
+                {form.is_set ? (
+                  <>
+                    <div style={{ marginBottom: 8 }}>
+                      <span style={{ fontWeight: 500 }}>Select Sizes for Set:</span>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                      {sizeOptions.map(size => (
+                        <button
+                          key={size}
+                          type="button"
+                          className={form.sizes.includes(size) ? 'size-btn selected' : 'size-btn'}
+                          style={{
+                            padding: '6px 14px',
+                            borderRadius: 6,
+                            border: form.sizes.includes(size) ? '2px solid #2563eb' : '1px solid #ccc',
+                            background: form.sizes.includes(size) ? '#e0e7ff' : '#fff',
+                            color: form.sizes.includes(size) ? '#1e293b' : '#222',
+                            fontWeight: 500,
+                            cursor: 'pointer',
+                          }}
+                          onClick={() => {
+                            setForm(f => f.sizes.includes(size)
+                              ? { ...f, sizes: f.sizes.filter(s => s !== size) }
+                              : { ...f, sizes: [...f.sizes, size] }
+                            )
+                          }}
+                        >
+                          {size}
+                        </button>
+                      ))}
+                    </div>
+                    <div style={{ marginBottom: 8 }}>
+                      <label>Set Count: </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={form.setCount}
+                        onChange={e => setForm({ ...form, setCount: Math.max(1, Number(e.target.value)) })}
+                        style={{ width: 60, marginLeft: 8 }}
+                      />
+                      <span style={{ marginLeft: 12, color: '#555' }}>
+                        Total Quantity: <strong>{form.sizes.length * form.setCount}</strong>
+                      </span>
+                    </div>
+                    <small className="hint">Select sizes for the set. 1 set = 1 of each selected size. Set count multiplies total quantity.</small>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ marginBottom: 8 }}>
+                      <span style={{ fontWeight: 500 }}>Enter Quantity for Each Size:</span>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                      {sizeOptions.map(size => (
+                        <div key={size} style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 6 }}>
+                          <span style={{ minWidth: 38 }}>{size}</span>
+                          <button
+                            type="button"
+                            style={{
+                              width: 28, height: 28, borderRadius: 6, border: '1px solid #ccc', background: '#f3f4f6', fontWeight: 700, cursor: 'pointer', fontSize: 18
+                            }}
+                            onClick={() => {
+                              setForm(f => ({
+                                ...f,
+                                sizeQuantities: {
+                                  ...(f.sizeQuantities || {}),
+                                  [size]: Math.max(0, ((f.sizeQuantities && f.sizeQuantities[size]) || 0) - 1)
+                                }
+                              }))
+                            }}
+                          >-</button>
+                          <input
+                            type="number"
+                            min={0}
+                            value={(form.sizeQuantities && form.sizeQuantities[size]) || 0}
+                            onChange={e => {
+                              const val = Math.max(0, Number(e.target.value));
+                              setForm(f => ({
+                                ...f,
+                                sizeQuantities: {
+                                  ...(f.sizeQuantities || {}),
+                                  [size]: val
+                                }
+                              }))
+                            }}
+                            style={{ width: 40, textAlign: 'center' }}
+                          />
+                          <button
+                            type="button"
+                            style={{
+                              width: 28, height: 28, borderRadius: 6, border: '1px solid #ccc', background: '#f3f4f6', fontWeight: 700, cursor: 'pointer', fontSize: 18
+                            }}
+                            onClick={() => {
+                              setForm(f => ({
+                                ...f,
+                                sizeQuantities: {
+                                  ...(f.sizeQuantities || {}),
+                                  [size]: ((f.sizeQuantities && f.sizeQuantities[size]) || 0) + 1
+                                }
+                              }))
+                            }}
+                          >+</button>
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ marginTop: 8, color: '#555' }}>
+                      Total Quantity: <strong>{Object.values(form.sizeQuantities || {}).reduce((a, b) => a + (b || 0), 0)}</strong>
+                    </div>
+                    <small className="hint">Set quantity for each size individually. Only sizes with quantity &gt; 0 will be included.</small>
+                  </>
+                )}
               </div>
 
               <div className="form-group">
