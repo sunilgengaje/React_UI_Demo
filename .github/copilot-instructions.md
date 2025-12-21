@@ -1,45 +1,44 @@
-````instructions
----
-# AI Coding Agent Instructions for This Codebase
+# Copilot Instructions for React_UI_Demo
 
-This project is a **React 19 + TypeScript SPA** using Vite, with JWT authentication, Redux for auth state, and React Query for all other async data. The structure is optimized for clarity, security, and rapid iteration.
+## Project Architecture
+- **Frontend:** React + TypeScript (Vite)
+- **State Management:** Redux Toolkit (see `src/app/store.ts`)
+- **API Layer:** All API calls are in `src/api/` (e.g., `products.api.ts`, `auth.api.ts`).
+- **Features:** Domain logic is organized in `src/features/` by domain (e.g., `auth`, `ecommerce`, `ui`).
+- **Pages:** UI pages are in `src/pages/`. Major admin logic is in `AdminDashboard.tsx`.
+- **Components:** Reusable UI in `src/components/`.
+- **Styling:** CSS modules and global styles in `src/styles/` and per-component `.css` files.
 
-## Architecture Overview
-- **Authentication**: Only `accessToken` and `user` are stored in Redux (`src/features/auth/`). All other server state is managed by React Query. Auth flows (login, refresh, logout) are handled via API wrappers and Redux actions.
-- **API Layer**: All HTTP requests go through a single Axios client (`src/api/axiosClient.ts`). This client injects the Bearer token, handles 401/refresh flows, and retries requests after refresh. API wrappers in `src/api/*.api.ts` are thin and return only response data (never side effects or UI logic).
-- **Routing**: Uses React Router v7. Sensitive pages are protected with `RequireAuth` (`src/routes/ProtectedRoute.tsx`).
-- **Crypto**: AES-GCM helpers in `src/utils/crypto.ts`. Keys are always fetched from the server per session—never hardcode or persist keys client-side.
-
-## Key Patterns & Conventions
-- **Redux**: Used only for authentication. Always use `useAppDispatch`/`useAppSelector` from `src/hooks/reduxHooks.ts`—never use raw Redux hooks.
-- **React Query**: Use `useQuery(['resource'], fetcher)` for all data except auth. API functions are used inside queries, not directly in components.
-- **Component Structure**: Pages are in `src/pages/`, reusable UI in `src/components/`. Protect sensitive pages with `RequireAuth`.
-- **API Integration**: Never call Axios directly in components. Always use API wrappers, then React Query. Example: see `src/pages/Shop.tsx` for data fetching pattern.
-- **Type Safety**: All Redux state and API responses are typed. See `src/features/auth/authSlice.ts` for examples.
+## Product/Set Quantity Logic
+- Products can be added as individual sizes or as "sets" (multiple sizes grouped as one set).
+- When adding a set, each selected size counts as 1 toward the set. E.g., S+M+L = 3 for 1 set.
+- Users can add 1 set at a time per product. If not using sets, users can specify quantity per size directly.
+- See `AdminDashboard.tsx` for the form logic and UI for this pattern.
 
 ## Developer Workflows
-- **Dev server**: `npm run dev` (Vite, default port 5173; check terminal for actual port)
-- **Build**: `npm run build` (outputs to `dist/`)
-- **Preview**: `npm run preview` (serves production build)
-- **Lint**: `npm run lint` (ESLint, not strict)
-- **Env vars**: Use `VITE_API_BASE_URL` (must be prefixed with `VITE_` for Vite)
+- **Start Dev Server:** `npm run dev`
+- **Build:** `npm run build`
+- **Lint:** `npm run lint`
+- **Test:** (No test scripts by default; add as needed)
+- **API Integration:** Update endpoints in `src/api/` to match backend.
+- **State:** Use Redux slices in `src/features/ecommerce/` for cart, product, and order state.
 
-## Integration & Gotchas
-- **Token refresh**: 401s are handled by `axiosClient.ts` (queues requests, calls `/auth/refresh` using httpOnly cookie, updates Redux token, retries queue).
-- **Crypto**: Use only ephemeral keys from server for AES-GCM. Never hardcode or persist keys client-side.
-- **React Query**: Configured for `staleTime: 60s`, `retry: false`, `refetchOnWindowFocus: false` in `src/app/queryClient.ts`.
-- **Protected routes**: Always wrap sensitive pages in `RequireAuth`.
+## Conventions & Patterns
+- Use React functional components and hooks throughout.
+- Prefer Redux Toolkit for state logic; avoid local state for global data.
+- Use `@tanstack/react-query` for async data fetching/caching.
+- Product objects may include `sets` (for set logic) and `sizes` (for direct size selection).
+- Barcodes are auto-generated for products (see `generateBarcode` in `AdminDashboard.tsx`).
+- UI modals for add/edit are managed with local state in page components.
 
-## Adding Features
-1. Add API fetcher in `src/api/` (return only data, no side effects).
-2. Add a page in `src/pages/`, use `useQuery` for data fetching.
-3. Protect with `RequireAuth` if needed.
-4. For sensitive data, use `src/utils/crypto.ts` with server-provided keys.
+## Integration Points
+- **Backend:** Expects a FastAPI backend (see sibling `plus_sundari_fast_api_backend/`).
+- **API Endpoints:** All API logic is abstracted in `src/api/`.
+- **Print Labels:** Uses `react-barcode` for barcode generation/printing.
 
-## Debugging Tips
-- Use Redux DevTools (`store.getState()` in browser console) to inspect auth state.
-- Check network tab for `Authorization: Bearer ...` header and 401/refresh flows.
-- If dev server port changes, use the `Local:` URL from terminal output.
-- Blank page? Check for CORS or missing `VITE_API_BASE_URL`.
+## Examples
+- See `src/pages/AdminDashboard.tsx` for product add/edit logic, set/size handling, and barcode generation.
+- See `src/api/products.api.ts` for product API integration.
 
 ---
+For new features, follow the patterns in `src/features/` and `src/pages/`. For cross-cutting logic, prefer utilities in `src/utils/`.

@@ -7,7 +7,7 @@ import { setToken, logout } from '../features/auth/authSlice';
  * The refresh token is assumed to be stored as httpOnly cookie set by the server.
  */
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL,
+  baseURL: '', // Use Vite proxy for API calls
   withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 });

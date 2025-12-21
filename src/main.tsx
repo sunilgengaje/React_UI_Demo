@@ -3,10 +3,14 @@ import ReactDOM from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { store } from './app/store';
+import { logout } from './features/auth/authSlice';
 import { queryClient } from './app/queryClient';
 import { BrowserRouter } from 'react-router-dom';
 import AppRoutes from './routes/ProtectedRoute';
 import './index.css';
+
+// Auto-logout on every app load (development only)
+store.dispatch(logout());
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

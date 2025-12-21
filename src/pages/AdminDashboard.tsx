@@ -9,14 +9,20 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { logout } from '../features/auth/authSlice'
 import './Dashboard.css'
 import type { Product } from '../features/ecommerce/productSlice'
-import { updateProduct, removeProduct, addProduct } from '../features/ecommerce/productSlice'
+import { updateProduct, removeProduct } from '../features/ecommerce/productSlice'
+import { addProduct as addProductApi, getProducts } from '../api/products.api'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { setOrderStatus } from '../features/ecommerce/orderSlice'
 import type { Order } from '../features/ecommerce/orderSlice'
 
 const AdminDashboard: React.FC = () => {
   const navigate = useNavigate()
   const dispatch = useDispatch()
-  const products = useSelector((s: RootState) => s.products.products)
+  const queryClient = useQueryClient();
+  const { data: products = [], refetch: refetchProducts } = useQuery({
+    queryKey: ['products'],
+    queryFn: getProducts
+  })
   const categories = useSelector((s: RootState) => s.products.categories)
   const orders = useSelector((s: RootState) => s.orders.orders)
   const user = useSelector((s: RootState) => s.auth.user)
@@ -33,7 +39,19 @@ const AdminDashboard: React.FC = () => {
   // Local state for admin modals/forms
   const [showEditModal, setShowEditModal] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
-  const [form, setForm] = useState({ name: '', category: '', price: 0, originalPrice: 0, discount: 0, description: '', barcode: '' })
+  const [form, setForm] = useState({
+    name: '',
+    category: '',
+    price: 0,
+    originalPrice: 0,
+    purchasePrice: 0,
+    discount: 0,
+    description: '',
+    barcode: '',
+    color: '#000000',
+    is_set: false,
+    sizes: [] as string[],
+  })
     // For download label after create
     const [showDownloadLabel, setShowDownloadLabel] = useState(false)
     const [downloadLabelProduct, setDownloadLabelProduct] = useState<Product | null>(null)
@@ -57,9 +75,13 @@ const AdminDashboard: React.FC = () => {
       category: product.category,
       price: product.price,
       originalPrice: product.originalPrice,
+      purchasePrice: product.purchasePrice || 0,
       discount: product.discount,
       description: product.description || '',
-      barcode: product.barcode || ''
+      barcode: product.barcode || '',
+      color: product.color || '#000000',
+      is_set: product.is_set || false,
+      sizes: product.sizes || [],
     })
     setShowEditModal(true)
     setIsCreating(false)
@@ -91,7 +113,7 @@ const AdminDashboard: React.FC = () => {
     return `${catCode}-${ts}-${rand}`
   }
 
-  const handleSaveProduct = () => {
+  const handleSaveProduct = async () => {
     let barcode = form.barcode?.trim()
     if (!barcode) {
       const catCode = (form.category || 'GENERIC').replace(/\s+/g, '').toUpperCase().slice(0, 8)
@@ -102,17 +124,27 @@ const AdminDashboard: React.FC = () => {
     if (isCreating) {
       const newProduct = {
         id: Date.now().toString(),
-        ...form,
+        name: form.name,
+        category: form.category,
+        price: form.price,
+        originalPrice: form.originalPrice,
+        purchasePrice: form.purchasePrice,
+        discount: form.discount,
+        description: form.description,
         barcode,
-        image: '📦',
-        rating: 4.5,
-        reviews: 0,
-        sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
-        colors: ['Black', 'White', 'Blue']
+        color: form.color,
+        is_set: form.is_set,
+        sizes: form.sizes,
       }
-      dispatch(addProduct(newProduct))
-      setDownloadLabelProduct(newProduct)
-      setShowDownloadLabel(true)
+      try {
+        const created = await addProductApi(newProduct)
+        setDownloadLabelProduct(created)
+        setShowDownloadLabel(true)
+        await refetchProducts()
+      } catch (err) {
+        alert('Failed to add product: ' + (err as Error).message)
+        return
+      }
     } else if (editingProduct) {
       dispatch(updateProduct({
         ...editingProduct,
@@ -121,7 +153,19 @@ const AdminDashboard: React.FC = () => {
       }))
     }
     setShowEditModal(false)
-    setForm({ name: '', category: '', price: 0, originalPrice: 0, discount: 0, description: '', barcode: '' })
+    setForm({
+      name: '',
+      category: '',
+      price: 0,
+      originalPrice: 0,
+      purchasePrice: 0,
+      discount: 0,
+      description: '',
+      barcode: '',
+      color: '#000000',
+      is_set: false,
+      sizes: [],
+    })
   }
 
   const handleDeleteProduct = (id: string) => {
@@ -267,38 +311,46 @@ const AdminDashboard: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {products.map((product) => (
-                  <tr key={product.id}>
-                    <td>{product.name}</td>
-                    <td>{product.category}</td>
-                    <td>${product.price}</td>
-                    <td>{product.discount}%</td>
-                    <td>
-                      <button
-                        className="edit-btn"
-                        onClick={() => handleEditProduct(product)}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        className="delete-btn"
-                        onClick={() => handleDeleteProduct(product.id)}
-                      >
-                        Delete
-                      </button>
-                      <button
-                        className="print-btn"
-                        onClick={() => {
-                          setLabelProduct(product)
-                          setShowLabelModal(true)
-                        }}
-                        style={{ marginLeft: 6 }}
-                      >
-                        Print Price Label
-                      </button>
+                {Array.isArray(products) && products.length > 0 ? (
+                  products.map((product) => (
+                    <tr key={product.id}>
+                      <td>{product.name}</td>
+                      <td>{product.category}</td>
+                      <td>${product.price}</td>
+                      <td>{product.discount}%</td>
+                      <td>
+                        <button
+                          className="edit-btn"
+                          onClick={() => handleEditProduct(product)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="delete-btn"
+                          onClick={() => handleDeleteProduct(product.id)}
+                        >
+                          Delete
+                        </button>
+                        <button
+                          className="print-btn"
+                          onClick={() => {
+                            setLabelProduct(product)
+                            setShowLabelModal(true)
+                          }}
+                          style={{ marginLeft: 6 }}
+                        >
+                          Print Price Label
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: 'center', color: '#888' }}>
+                      No products found.
                     </td>
                   </tr>
-                ))}
+                )}
                     {/* Price Label Modal */}
                     {showLabelModal && labelProduct && (
                       <div className="modal-overlay" onClick={() => setShowLabelModal(false)}>
@@ -711,6 +763,7 @@ const AdminDashboard: React.FC = () => {
                 <small className="hint">Select the appropriate category. Use Settings to manage categories.</small>
               </div>
 
+
               <div className="form-row">
                 <div className="form-group">
                   <label>Price (Current) *</label>
@@ -725,7 +778,6 @@ const AdminDashboard: React.FC = () => {
                   />
                   <small className="hint">Current selling price (in your currency)</small>
                 </div>
-
                 <div className="form-group">
                   <label>Original Price</label>
                   <input
@@ -737,6 +789,18 @@ const AdminDashboard: React.FC = () => {
                     step="0.01"
                   />
                   <small className="hint">Price before discount (for display only)</small>
+                </div>
+                <div className="form-group">
+                  <label>Purchase Price</label>
+                  <input
+                    type="number"
+                    placeholder="e.g., 1000"
+                    value={form.purchasePrice}
+                    onChange={(e) => setForm({ ...form, purchasePrice: Number(e.target.value) })}
+                    min="0"
+                    step="0.01"
+                  />
+                  <small className="hint">Purchase price (cost to you)</small>
                 </div>
               </div>
 
@@ -754,6 +818,7 @@ const AdminDashboard: React.FC = () => {
                 <small className="hint">Discount percentage (0-100). Auto-calculated if original price is set.</small>
               </div>
 
+
               <div className="form-group">
                 <label>Description</label>
                 <textarea
@@ -763,6 +828,50 @@ const AdminDashboard: React.FC = () => {
                   rows={4}
                 />
                 <small className="hint">Provide detailed information about the product (200 chars recommended)</small>
+              </div>
+
+              <div className="form-group">
+                <label>Color</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <input
+                    type="color"
+                    value={form.color || '#000000'}
+                    onChange={e => setForm({ ...form, color: e.target.value })}
+                    style={{ width: 40, height: 40, border: 'none', background: 'none', cursor: 'pointer', borderRadius: 8, boxShadow: '0 1px 4px rgba(0,0,0,0.08)' }}
+                  />
+                  <span style={{ fontSize: 15, color: '#334155', fontWeight: 500 }}>{form.color || '#000000'}</span>
+                </div>
+                <small className="hint">Pick a color for the product (for display or filtering)</small>
+              </div>
+
+              <div className="form-group">
+                <label>Sizes (multi-select)</label>
+                <select
+                  multiple
+                  value={form.sizes}
+                  onChange={e => {
+                    const options = Array.from(e.target.selectedOptions).map(opt => opt.value)
+                    setForm({ ...form, sizes: options })
+                  }}
+                  style={{ minHeight: 80 }}
+                >
+                  {['XS','S','M','L','XL','XXL','3XL','4XL','5XL','6XL','7XL','8XL','9XL','10XL','Free Size'].map(size => (
+                    <option key={size} value={size}>{size}</option>
+                  ))}
+                </select>
+                <small className="hint">Hold Ctrl/Cmd to select multiple sizes</small>
+              </div>
+
+              <div className="form-group">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={form.is_set}
+                    onChange={e => setForm({ ...form, is_set: e.target.checked })}
+                  />{' '}
+                  Is Set Product?
+                </label>
+                <small className="hint">Check if this product is a set (multi-size/color set)</small>
               </div>
 
 
