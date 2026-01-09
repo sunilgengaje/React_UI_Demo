@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
+import Autocomplete from '@mui/material/Autocomplete'
+import TextField from '@mui/material/TextField'
 import PrintLabels from './PrintLabels';
 import jsPDF from 'jspdf'
 import Barcode from 'react-barcode'
@@ -14,6 +16,16 @@ import { addProduct as addProductApi, getProducts } from '../api/products.api'
 import { useQuery } from '@tanstack/react-query'
 import { setOrderStatus } from '../features/ecommerce/orderSlice'
 import type { Order } from '../features/ecommerce/orderSlice'
+
+// Example vendor options
+const top100Films = [
+  { label: 'Vendor A', year: 1994 },
+  { label: 'Vendor B', year: 1972 },
+  { label: 'Vendor C', year: 1974 },
+  { label: 'Vendor D', year: 2008 },
+  { label: 'Vendor E', year: 1957 },
+  // ...add more vendors as needed
+]
 
 const AdminDashboard: React.FC = () => {
   const navigate = useNavigate()
@@ -40,6 +52,7 @@ const AdminDashboard: React.FC = () => {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const sizeOptions = ['XS','S','M','L','XL','XXL','3XL','4XL','5XL','6XL','7XL','8XL','9XL','10XL','Free Size'];
   const [form, setForm] = useState({
+    vendor: null as null | { label: string; year: number },
     name: '',
     category: '',
     price: 0,
@@ -178,6 +191,7 @@ const AdminDashboard: React.FC = () => {
     }
     setShowEditModal(false)
     setForm({
+      vendor: null,
       name: '',
       category: '',
       price: 0,
@@ -749,6 +763,10 @@ const AdminDashboard: React.FC = () => {
             <form
               onSubmit={(e) => {
                 e.preventDefault()
+                if (!form.vendor) {
+                  alert('Please select a vendor')
+                  return
+                }
                 if (!form.name.trim()) {
                   alert('Please enter a product name')
                   return
@@ -760,6 +778,19 @@ const AdminDashboard: React.FC = () => {
                 handleSaveProduct()
               }}
             >
+              {/* Vendor Select (MUI Autocomplete) */}
+              <div className="form-group">
+                <label>Vendor *</label>
+                <Autocomplete
+                  disablePortal
+                  options={top100Films}
+                  value={form.vendor}
+                  onChange={(_, newValue) => setForm(f => ({ ...f, vendor: newValue }))}
+                  sx={{ width: 300, marginBottom: 2 }}
+                  renderInput={(params) => <TextField {...params} label="Vendor" required />}
+                />
+                <small className="hint">Select the wholeseller/vendor you are buying from</small>
+              </div>
               <div className="form-group">
                 <label>Product Name *</label>
                 <input
@@ -923,25 +954,22 @@ const AdminDashboard: React.FC = () => {
                     <div style={{ marginBottom: 8 }}>
                       <span style={{ fontWeight: 500 }}>Enter Quantity for Each Size:</span>
                     </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, justifyContent: 'flex-start', alignItems: 'stretch' }}>
                       {sizeOptions.map(size => (
-                        <div key={size} style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 6 }}>
-                          <span style={{ minWidth: 38 }}>{size}</span>
-                          <button
-                            type="button"
-                            style={{
-                              width: 28, height: 28, borderRadius: 6, border: '1px solid #ccc', background: '#f3f4f6', fontWeight: 700, cursor: 'pointer', fontSize: 18
-                            }}
-                            onClick={() => {
-                              setForm(f => ({
-                                ...f,
-                                sizeQuantities: {
-                                  ...(f.sizeQuantities || {}),
-                                  [size]: Math.max(0, ((f.sizeQuantities && f.sizeQuantities[size]) || 0) - 1)
-                                }
-                              }))
-                            }}
-                          >-</button>
+                        <div key={size} style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          background: '#f8fafc',
+                          borderRadius: 12,
+                          boxShadow: '0 2px 8px rgba(37,99,235,0.08)',
+                          padding: '10px 6px 12px 6px',
+                          minWidth: 70,
+                          maxWidth: 80,
+                          margin: '0 12px 16px 0',
+                        }}>
+                          <span style={{ fontWeight: 700, color: '#2563eb', fontSize: 15, marginBottom: 6, letterSpacing: 1 }}>{size}</span>
                           <input
                             type="number"
                             min={0}
@@ -956,23 +984,22 @@ const AdminDashboard: React.FC = () => {
                                 }
                               }))
                             }}
-                            style={{ width: 40, textAlign: 'center' }}
-                          />
-                          <button
-                            type="button"
                             style={{
-                              width: 28, height: 28, borderRadius: 6, border: '1px solid #ccc', background: '#f3f4f6', fontWeight: 700, cursor: 'pointer', fontSize: 18
+                              width: 40,
+                              height: 28,
+                              textAlign: 'center',
+                              fontSize: 16,
+                              fontWeight: 600,
+                              border: '1.2px solid #2563eb',
+                              borderRadius: 8,
+                              background: '#fff',
+                              color: '#1e293b',
+                              outline: 'none',
+                              boxShadow: '0 1px 3px rgba(37,99,235,0.04)',
+                              transition: 'border 0.2s',
+                              marginTop: 4,
                             }}
-                            onClick={() => {
-                              setForm(f => ({
-                                ...f,
-                                sizeQuantities: {
-                                  ...(f.sizeQuantities || {}),
-                                  [size]: ((f.sizeQuantities && f.sizeQuantities[size]) || 0) + 1
-                                }
-                              }))
-                            }}
-                          >+</button>
+                          />
                         </div>
                       ))}
                     </div>
