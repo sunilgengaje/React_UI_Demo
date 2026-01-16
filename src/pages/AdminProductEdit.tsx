@@ -87,58 +87,94 @@ const AdminProductEdit: React.FC = () => {
   }
 
   return (
-    <div style={{ padding: 24 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
-        <h2>{isNew ? 'Create Product' : `Edit Product — ${existing?.name ?? id}`}</h2>
-        <div>
-          <button className="action-btn" onClick={() => navigate('/dashboard')}>Back</button>
-          <button style={{ marginLeft: 8 }} className="action-btn" onClick={save}>Save</button>
-        </div>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 20 }}>
-        <div>
-          <div style={{ width: '100%', height: 240, borderRadius: 12, background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
-            <div style={{ fontSize: 64 }}>{preview || form.image}</div>
+    <div style={{ padding: 32, fontFamily: 'Inter, Segoe UI, Arial, sans-serif', background: '#f7fafc', minHeight: '100vh' }}>
+      <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 }}>
+          <div>
+            <h2 style={{ fontWeight: 900, fontSize: 32, color: '#2563eb', margin: 0 }}>{isNew ? 'Add New Product' : `Edit Product — ${existing?.name ?? id}`}</h2>
+            <div style={{ color: '#64748b', fontSize: 16, marginTop: 4 }}>Create a new product and add it to your catalog.</div>
           </div>
-          <div style={{ marginTop: 12 }}>
-            <input type="file" accept="image/*" onChange={onFile} />
-            <div style={{ fontSize: 12, color: '#718096', marginTop: 6 }}>Image upload is local preview only.</div>
+          <div>
+            <button className="action-btn" onClick={() => navigate('/dashboard')}>Back</button>
+            <button style={{ marginLeft: 12, padding: '12px 32px', borderRadius: 10, background: 'linear-gradient(90deg, #2563eb 0%, #059669 100%)', color: '#fff', fontWeight: 800, border: 'none', fontSize: 18, boxShadow: '0 2px 8px #0001', letterSpacing: 1, cursor: 'pointer', transition: 'background 0.2s' }} onClick={save}>Save</button>
           </div>
         </div>
 
-        <div style={{ background: 'white', padding: 18, borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
-          <label style={{ display: 'block', marginBottom: 8 }}>
-            Name
-            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ width: '100%', padding: 8, marginTop: 6 }} />
-          </label>
-
-          <label style={{ display: 'block', marginBottom: 8 }}>
-            Category
-            <input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} style={{ width: '100%', padding: 8, marginTop: 6 }} />
-          </label>
-
-          <div style={{ display: 'flex', gap: 8 }}>
-            <label style={{ flex: 1 }}>
-              Price
-              <input type="number" value={form.price as any} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} style={{ width: '100%', padding: 8, marginTop: 6 }} />
-            </label>
-            <label style={{ flex: 1 }}>
-              Original Price
-              <input type="number" value={form.originalPrice as any} onChange={(e) => setForm({ ...form, originalPrice: Number(e.target.value) })} style={{ width: '100%', padding: 8, marginTop: 6 }} />
-            </label>
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: '360px 1fr',
+          gap: 40,
+          alignItems: 'flex-start',
+          background: 'none',
+          marginTop: 16
+        }}>
+          {/* Image Upload Card */}
+          <div style={{ background: '#fff', borderRadius: 18, boxShadow: '0 4px 24px #0002', padding: 32, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 22 }}>
+            <div style={{ width: 200, height: 200, borderRadius: 14, background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px #0001', marginBottom: 8 }}>
+              <div style={{ fontSize: 72 }}>{preview || form.image}</div>
+            </div>
+            <input type="file" accept="image/*" onChange={onFile} style={{ marginBottom: 6 }} />
+            <div style={{ fontSize: 13, color: '#64748b', textAlign: 'center' }}>Image upload is local preview only.</div>
           </div>
 
-          <label style={{ display: 'block', marginTop: 8 }}>
-            Discount (%)
-            <input type="number" value={form.discount as any} onChange={(e) => setForm({ ...form, discount: Number(e.target.value) })} style={{ width: 160, padding: 8, marginTop: 6 }} />
-          </label>
-
-          <label style={{ display: 'block', marginTop: 8 }}>
-            Description
-            <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} style={{ width: '100%', padding: 8, marginTop: 6 }} />
-          </label>
-
+          {/* Product Details Card */}
+          <div style={{ background: '#fff', padding: '36px 44px', borderRadius: 18, boxShadow: '0 4px 24px #0002', display: 'flex', flexDirection: 'column', gap: 28 }}>
+            <div style={{ fontWeight: 700, fontSize: 22, color: '#2563eb', marginBottom: 8 }}>Product Details</div>
+            {/* Row 1: Name, Category */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label style={{ fontWeight: 600, color: '#444', marginBottom: 2 }}>Name</label>
+                <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} style={{ width: '100%', padding: 12, borderRadius: 8, border: '1.5px solid #e5e7eb', fontSize: 16, transition: 'border 0.2s' }} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label style={{ fontWeight: 600, color: '#444', marginBottom: 2 }}>Category</label>
+                <input value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} style={{ width: '100%', padding: 12, borderRadius: 8, border: '1.5px solid #e5e7eb', fontSize: 16, transition: 'border 0.2s' }} />
+              </div>
+            </div>
+            {/* Row 2: Barcode, Purchase Price */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label style={{ fontWeight: 600, color: '#444', marginBottom: 2 }}>Barcode</label>
+                <input value={form.barcode || ''} onChange={e => setForm({ ...form, barcode: e.target.value })} style={{ width: '100%', padding: 12, borderRadius: 8, border: '1.5px solid #e5e7eb', fontSize: 16, transition: 'border 0.2s' }} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label style={{ fontWeight: 600, color: '#444', marginBottom: 2 }}>Purchase Price</label>
+                <input type="number" value={form.purchasePrice as any || ''} onChange={e => setForm({ ...form, purchasePrice: Number(e.target.value) })} style={{ width: '100%', padding: 12, borderRadius: 8, border: '1.5px solid #e5e7eb', fontSize: 16, transition: 'border 0.2s' }} />
+              </div>
+            </div>
+            {/* Row 3: Price, Original Price, Discount */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 24 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label style={{ fontWeight: 600, color: '#444', marginBottom: 2 }}>Price</label>
+                <input type="number" value={form.price as any} onChange={e => setForm({ ...form, price: Number(e.target.value) })} style={{ width: '100%', padding: 12, borderRadius: 8, border: '1.5px solid #e5e7eb', fontSize: 16, transition: 'border 0.2s' }} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label style={{ fontWeight: 600, color: '#444', marginBottom: 2 }}>Original Price</label>
+                <input type="number" value={form.originalPrice as any} onChange={e => setForm({ ...form, originalPrice: Number(e.target.value) })} style={{ width: '100%', padding: 12, borderRadius: 8, border: '1.5px solid #e5e7eb', fontSize: 16, transition: 'border 0.2s' }} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label style={{ fontWeight: 600, color: '#444', marginBottom: 2 }}>Discount (%)</label>
+                <input type="number" value={form.discount as any} onChange={e => setForm({ ...form, discount: Number(e.target.value) })} style={{ width: '100%', padding: 12, borderRadius: 8, border: '1.5px solid #e5e7eb', fontSize: 16, transition: 'border 0.2s' }} />
+              </div>
+            </div>
+            {/* Row 4: Sizes, Colors */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label style={{ fontWeight: 600, color: '#444', marginBottom: 2 }}>Sizes (comma separated)</label>
+                <input value={form.sizes ? form.sizes.join(', ') : ''} onChange={e => setForm({ ...form, sizes: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })} style={{ width: '100%', padding: 12, borderRadius: 8, border: '1.5px solid #e5e7eb', fontSize: 16, transition: 'border 0.2s' }} placeholder="e.g. S, M, L, XL" />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label style={{ fontWeight: 600, color: '#444', marginBottom: 2 }}>Colors (comma separated)</label>
+                <input value={form.colors ? form.colors.join(', ') : ''} onChange={e => setForm({ ...form, colors: e.target.value.split(',').map(c => c.trim()).filter(Boolean) })} style={{ width: '100%', padding: 12, borderRadius: 8, border: '1.5px solid #e5e7eb', fontSize: 16, transition: 'border 0.2s' }} placeholder="e.g. Red, Blue, Green" />
+              </div>
+            </div>
+            <div style={{ height: 1, background: '#e5e7eb', margin: '24px 0' }} />
+            {/* Description */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <label style={{ fontWeight: 600, color: '#444', marginBottom: 2 }}>Description</label>
+              <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} style={{ width: '100%', padding: 12, borderRadius: 8, border: '1.5px solid #e5e7eb', minHeight: 80, fontSize: 16, transition: 'border 0.2s' }} />
+            </div>
+          </div>
         </div>
       </div>
     </div>

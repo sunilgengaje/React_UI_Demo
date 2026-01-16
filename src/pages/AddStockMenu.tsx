@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import ItemCodeForm from './ItemCodeForm';
 
 // --- Modern Add Product Menu ---
 const categoryOptions = [
@@ -26,6 +27,7 @@ type WholesalerProduct = {
 
 const AddStockMenu: React.FC = () => {
   const [products, setProducts] = useState<WholesalerProduct[]>([]);
+  const [editId, setEditId] = useState<string | null>(null);
   // Sidebar filter state
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [selectedSize, setSelectedSize] = useState<string>('');
@@ -130,28 +132,65 @@ const AddStockMenu: React.FC = () => {
     setForm(f => ({ ...f, sizes: f.sizes.filter(s => s.size !== size) }));
   };
 
-  const handleAddProduct = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleAddOrUpdateProduct = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!form.code || !form.name || !form.category || form.sizes.length === 0 || !form.image) return;
     const totalQty = form.sizes.reduce((sum, s) => sum + Number(s.qty), 0);
-    setProducts((prev: WholesalerProduct[]) => [
-      ...prev,
-      {
-        id: form.code + '_' + Date.now(),
-        code: form.code,
-        name: form.name,
-        category: form.category,
-        categoryId: '',
-        brand: '',
-        sizes: form.sizes,
-        minQty: 1,
-        stock: totalQty,
-        image: form.image,
-      },
-    ]);
+    if (editId) {
+      // Update existing product
+      setProducts(prev => prev.map(p =>
+        p.id === editId
+          ? { ...p, code: form.code, name: form.name, category: form.category, sizes: form.sizes, stock: totalQty, image: form.image }
+          : p
+      ));
+      setEditId(null);
+    } else {
+      // Add new product
+      setProducts((prev: WholesalerProduct[]) => [
+        ...prev,
+        {
+          id: form.code + '_' + Date.now(),
+          code: form.code,
+          name: form.name,
+          category: form.category,
+          categoryId: '',
+          brand: '',
+          sizes: form.sizes,
+          minQty: 1,
+          stock: totalQty,
+          image: form.image,
+        },
+      ]);
+    }
     setForm({ code: '', name: '', category: '', sizes: [], sizeInput: '', sizePriceInput: '', sizeQtyInput: '', image: null, imageFile: null });
     setImagePreview(null);
     setSizeSuggestions([]);
+  };
+
+  const handleEditProduct = (product: WholesalerProduct) => {
+      const handleDeleteProduct = (id: string) => {
+        setProducts(prev => prev.filter(p => p.id !== id));
+        if (editId === id) {
+          setEditId(null);
+          setForm({ code: '', name: '', category: '', sizes: [], sizeInput: '', sizePriceInput: '', sizeQtyInput: '', image: null, imageFile: null });
+          setImagePreview(null);
+        }
+      };
+    setEditId(product.id);
+    setForm({
+      code: product.code,
+      name: product.name,
+      category: product.category,
+      sizes: product.sizes,
+      sizeInput: '',
+      sizePriceInput: '',
+      sizeQtyInput: '',
+      image: product.image,
+      imageFile: null,
+    });
+    setImagePreview(product.image || null);
+    setSizeSuggestions([]);
+    setCategorySuggestions([]);
   };
 
   // Sidebar filter logic
@@ -168,36 +207,43 @@ const AddStockMenu: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', gap: 32 }}>
-      {/* Sidebar */}
-      <aside style={{ minWidth: 220, maxWidth: 260, background: '#f3f4f6', borderRadius: 16, padding: 24, boxShadow: '0 2px 8px #0001', height: 'fit-content' }}>
-        <h3 style={{ color: '#2563eb', fontWeight: 700, marginBottom: 18 }}>Product Filters</h3>
-        <div style={{ marginBottom: 18 }}>
-          <label style={{ fontWeight: 600, color: '#444', marginBottom: 4, display: 'block' }}>Category</label>
-          <select value={selectedCategory} onChange={e => setSelectedCategory(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid #e5e7eb' }}>
-            <option value="">All</option>
-            {categoryOptions.map(cat => (
-              <option key={cat} value={cat}>{cat}</option>
-            ))}
-          </select>
-        </div>
-        <div style={{ marginBottom: 18 }}>
-          <label style={{ fontWeight: 600, color: '#444', marginBottom: 4, display: 'block' }}>Size</label>
-          <select value={selectedSize} onChange={e => setSelectedSize(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid #e5e7eb' }}>
-            <option value="">All</option>
-            {sizeOptions.map(size => (
-              <option key={size} value={size}>{size}</option>
-            ))}
-          </select>
-        </div>
-        <div style={{ marginBottom: 18 }}>
-          <label style={{ fontWeight: 600, color: '#444', marginBottom: 4, display: 'block' }}>Price Range (per unit)</label>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <input type="number" min={0} value={minPrice} onChange={e => setMinPrice(e.target.value)} placeholder="Min" style={{ width: 70, border: '1px solid #e5e7eb', borderRadius: 6, padding: 6 }} />
-            <span style={{ alignSelf: 'center', color: '#888' }}>-</span>
-            <input type="number" min={0} value={maxPrice} onChange={e => setMaxPrice(e.target.value)} placeholder="Max" style={{ width: 70, border: '1px solid #e5e7eb', borderRadius: 6, padding: 6 }} />
+      {/* Sidebar with Filters, Create Item Code, and Item Code List */}
+      <aside style={{ minWidth: 260, maxWidth: 300, background: '#f3f4f6', borderRadius: 16, padding: 24, boxShadow: '0 2px 8px #0001', height: 'fit-content', display: 'flex', flexDirection: 'column', gap: 24 }}>
+        <div>
+          <h3 style={{ color: '#2563eb', fontWeight: 700, marginBottom: 18 }}>Product Filters</h3>
+          <div style={{ marginBottom: 18 }}>
+            <label style={{ fontWeight: 600, color: '#444', marginBottom: 4, display: 'block' }}>Category</label>
+            <select value={selectedCategory} onChange={e => setSelectedCategory(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid #e5e7eb' }}>
+              <option value="">All</option>
+              {categoryOptions.map(cat => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
           </div>
+          <div style={{ marginBottom: 18 }}>
+            <label style={{ fontWeight: 600, color: '#444', marginBottom: 4, display: 'block' }}>Size</label>
+            <select value={selectedSize} onChange={e => setSelectedSize(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid #e5e7eb' }}>
+              <option value="">All</option>
+              {sizeOptions.map(size => (
+                <option key={size} value={size}>{size}</option>
+              ))}
+            </select>
+          </div>
+          <div style={{ marginBottom: 18 }}>
+            <label style={{ fontWeight: 600, color: '#444', marginBottom: 4, display: 'block' }}>Price Range (per unit)</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input type="number" min={0} value={minPrice} onChange={e => setMinPrice(e.target.value)} placeholder="Min" style={{ width: 70, border: '1px solid #e5e7eb', borderRadius: 6, padding: 6 }} />
+              <span style={{ alignSelf: 'center', color: '#888' }}>-</span>
+              <input type="number" min={0} value={maxPrice} onChange={e => setMaxPrice(e.target.value)} placeholder="Max" style={{ width: 70, border: '1px solid #e5e7eb', borderRadius: 6, padding: 6 }} />
+            </div>
+          </div>
+          <button onClick={() => { setSelectedCategory(''); setSelectedSize(''); setMinPrice(''); setMaxPrice(''); }} style={{ marginTop: 8, padding: '8px 0', width: '100%', borderRadius: 8, background: '#2563eb', color: '#fff', fontWeight: 700, border: 'none', fontSize: 15, cursor: 'pointer' }}>Reset Filters</button>
         </div>
-        <button onClick={() => { setSelectedCategory(''); setSelectedSize(''); setMinPrice(''); setMaxPrice(''); }} style={{ marginTop: 8, padding: '8px 0', width: '100%', borderRadius: 8, background: '#2563eb', color: '#fff', fontWeight: 700, border: 'none', fontSize: 15, cursor: 'pointer' }}>Reset Filters</button>
+        {/* Create Item Code and List */}
+        <div style={{ marginTop: 12 }}>
+          <h3 style={{ color: '#a21caf', fontWeight: 700, marginBottom: 10, fontSize: 18 }}>Create Item Code</h3>
+          <ItemCodeForm />
+        </div>
       </aside>
       {/* Main Content */}
       <div style={{ flex: 1 }}>
@@ -206,7 +252,7 @@ const AddStockMenu: React.FC = () => {
             <h1 style={{ color: '#2563eb', fontWeight: 900, fontSize: 32, letterSpacing: 1, margin: 0 }}>Add Product</h1>
             <span style={{ color: '#059669', fontWeight: 700, fontSize: 18 }}>Wholesaler Panel</span>
           </header>
-          <form onSubmit={handleAddProduct} style={{ display: 'flex', flexWrap: 'wrap', gap: 32, marginBottom: 40, maxWidth: 700, background: '#f9fafb', borderRadius: 18, boxShadow: '0 4px 24px #0001', padding: 32, marginLeft: 'auto', marginRight: 'auto' }} autoComplete="off">
+          <form onSubmit={handleAddOrUpdateProduct} style={{ display: 'flex', flexWrap: 'wrap', gap: 32, marginBottom: 40, maxWidth: 700, background: '#f9fafb', borderRadius: 18, boxShadow: '0 4px 24px #0001', padding: 32, marginLeft: 'auto', marginRight: 'auto' }} autoComplete="off">
             <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 12 }}>
               <label style={{ fontWeight: 600, color: '#444' }}>Item Code</label>
               <input name="code" value={form.code} onChange={handleInput} required placeholder="e.g. ITEM001" style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 10, fontSize: 16 }} autoComplete="off" />
@@ -276,8 +322,11 @@ const AddStockMenu: React.FC = () => {
                 </div>
               </div>
             </div>
-            <div style={{ flexBasis: '100%', display: 'flex', alignItems: 'flex-end', minHeight: 60, justifyContent: 'center' }}>
-              <button type="submit" style={{ padding: '14px 0', borderRadius: 10, background: 'linear-gradient(90deg, #2563eb 0%, #059669 100%)', color: '#fff', fontWeight: 800, border: 'none', fontSize: 18, width: 220, boxShadow: '0 2px 8px #0001', letterSpacing: 1 }}>Add Product</button>
+            <div style={{ flexBasis: '100%', display: 'flex', alignItems: 'flex-end', minHeight: 60, justifyContent: 'center', gap: 16 }}>
+              <button type="submit" style={{ padding: '14px 0', borderRadius: 10, background: 'linear-gradient(90deg, #2563eb 0%, #059669 100%)', color: '#fff', fontWeight: 800, border: 'none', fontSize: 18, width: 220, boxShadow: '0 2px 8px #0001', letterSpacing: 1 }}>{editId ? 'Update Product' : 'Add Product'}</button>
+              {editId && (
+                <button type="button" onClick={() => { setEditId(null); setForm({ code: '', name: '', category: '', sizes: [], sizeInput: '', sizePriceInput: '', sizeQtyInput: '', image: null, imageFile: null }); setImagePreview(null); }} style={{ padding: '14px 0', borderRadius: 10, background: '#f43f5e', color: '#fff', fontWeight: 800, border: 'none', fontSize: 18, width: 160, boxShadow: '0 2px 8px #0001', letterSpacing: 1 }}>Cancel Edit</button>
+              )}
             </div>
           </form>
         </div>
@@ -289,7 +338,7 @@ const AddStockMenu: React.FC = () => {
           ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 32, justifyContent: 'flex-start' }}>
               {filteredProducts.map((p) => (
-                <div key={p.id} style={{ width: 260, background: '#fff', borderRadius: 14, boxShadow: '0 2px 12px #0001', padding: 18, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+                <div key={p.id} style={{ width: 260, background: '#fff', borderRadius: 14, boxShadow: '0 2px 12px #0001', padding: 18, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, position: 'relative' }}>
                   <div style={{ width: 120, height: 120, background: '#f3f4f6', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
                     {p.image ? <img src={p.image} alt={p.name} style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 8 }} /> : <span style={{ color: '#bbb' }}>No Image</span>}
                   </div>
@@ -305,6 +354,10 @@ const AddStockMenu: React.FC = () => {
                       </li>
                     ))}
                   </ul>
+                  <div style={{ position: 'absolute', top: 12, right: 12, display: 'flex', gap: 8 }}>
+                    <button onClick={() => handleEditProduct(p)} style={{ background: '#2563eb', color: '#fff', border: 'none', borderRadius: 6, padding: '4px 12px', fontWeight: 600, cursor: 'pointer', fontSize: 14, boxShadow: '0 2px 8px #0001' }}>Edit</button>
+                    <button onClick={() => handleDeleteProduct(p.id)} style={{ background: '#f43f5e', color: '#fff', border: 'none', borderRadius: 6, padding: '4px 12px', fontWeight: 600, cursor: 'pointer', fontSize: 14, boxShadow: '0 2px 8px #0001' }}>Delete</button>
+                  </div>
                 </div>
               ))}
             </div>
