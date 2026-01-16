@@ -28,6 +28,10 @@ const top100Films = [
 ]
 
 const AdminDashboard: React.FC = () => {
+  // Bulk Buy modal state
+  const [showBulkBuyModal, setShowBulkBuyModal] = useState(false);
+  const [bulkBuyVendor, setBulkBuyVendor] = useState<any>(null);
+  const [bulkBuyQuantities, setBulkBuyQuantities] = useState<{ [key: number]: number }>({});
   const navigate = useNavigate()
   const dispatch = useDispatch()
   const { data: products = [], refetch: refetchProducts } = useQuery({
@@ -67,6 +71,84 @@ const AdminDashboard: React.FC = () => {
     setCount: 1, // for set mode: number of sets
     sizeQuantities: {} as Record<string, number>, // for non-set mode: {size: quantity}
   })
+
+  // Vendor modal state and vendor list
+  const [showVendorModal, setShowVendorModal] = useState(false)
+  const [vendorForm, setVendorForm] = useState({
+    vendorId: '',
+    vendorName: '',
+    mobileNumber: '',
+    city: '',
+    status: 'Active',
+    gstNumber: '',
+    panNumber: '',
+    paymentMode: '',
+    creditDays: '',
+    openingBalance: '',
+    products: [
+      { productCategory: '', brandName: '' }
+    ],
+    remarks: '',
+  })
+  const [vendors, setVendors] = useState([
+    {
+      vendorId: 'V001',
+      vendorName: 'Vendor A',
+      mobileNumber: '9876543210',
+      city: 'Mumbai',
+      status: 'Active',
+      gstNumber: '27ABCDE1234F1Z5',
+      panNumber: 'ABCDE1234F',
+      paymentMode: 'Cash',
+      creditDays: '15',
+      openingBalance: '10000',
+      products: [
+        { productCategory: 'Kurtis', brandName: 'BrandX' },
+        { productCategory: 'Sarees', brandName: 'BrandY' }
+      ],
+      remarks: 'Trusted vendor',
+    },
+    {
+      vendorId: 'V002',
+      vendorName: 'Vendor B',
+      mobileNumber: '9123456789',
+      city: 'Delhi',
+      status: 'Inactive',
+      gstNumber: '',
+      panNumber: '',
+      paymentMode: 'UPI',
+      creditDays: '30',
+      openingBalance: '5000',
+      products: [
+        { productCategory: 'Tops', brandName: '' }
+      ],
+      remarks: '',
+    },
+  ])
+  // Vendor add handler
+  const handleAddVendor = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!vendorForm.vendorId.trim() || !vendorForm.vendorName.trim()) {
+      alert('Please enter Vendor ID and Name')
+      return
+    }
+    setVendors(prev => [...prev, { ...vendorForm }])
+    setShowVendorModal(false)
+    setVendorForm({
+      vendorId: '',
+      vendorName: '',
+      mobileNumber: '',
+      city: '',
+      status: 'Active',
+      gstNumber: '',
+      panNumber: '',
+      paymentMode: '',
+      creditDays: '',
+      openingBalance: '',
+      products: [ { productCategory: '', brandName: '' } ],
+      remarks: '',
+    })
+  }
     // For download label after create
     const [showDownloadLabel, setShowDownloadLabel] = useState(false)
     const [downloadLabelProduct, setDownloadLabelProduct] = useState<Product | null>(null)
@@ -84,6 +166,7 @@ const AdminDashboard: React.FC = () => {
   const handleEditProduct = (product: Product) => {
     setEditingProduct(product)
     setForm({
+      vendor: (product as any).vendor || null,
       name: product.name,
       category: product.category,
       price: product.price,
@@ -276,6 +359,12 @@ const AdminDashboard: React.FC = () => {
           📊 Overview
         </button>
         <button
+          className={`tab-btn ${activeTab === 'vendors' ? 'active' : ''}`}
+          onClick={() => setActiveTab('vendors')}
+        >
+          🏢 Vendors
+        </button>
+        <button
           className={`tab-btn ${activeTab === 'products' ? 'active' : ''}`}
           onClick={() => setActiveTab('products')}
         >
@@ -314,6 +403,282 @@ const AdminDashboard: React.FC = () => {
         {/* Removed Sales tab */}
       </div>
 
+      {/* Vendors Section */}
+      {activeTab === 'vendors' && (
+        <div className="admin-section">
+          <h2>Vendor Management</h2>
+          <div style={{ maxWidth: 900, margin: '0 auto', background: '#fff', borderRadius: 12, boxShadow: '0 2px 12px rgba(0,0,0,0.06)', padding: 24 }}>
+            {/* Add Vendor Button */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
+              <button className="action-btn" onClick={() => setShowVendorModal(true)}>
+                + Add Vendor
+              </button>
+            </div>
+            {/* Vendor List Table */}
+            <div style={{ marginBottom: 24 }}>
+              <h3>Vendors List</h3>
+              {vendors.length === 0 ? (
+                <div style={{ color: '#888', margin: '12px 0' }}>No vendors found.</div>
+              ) : (
+                <div style={{ overflowX: 'auto', width: '100%' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 1100 }}>
+                    <thead>
+                      <tr style={{ background: '#f3f4f6' }}>
+                        <th style={{ padding: '10px 8px', minWidth: 60 }}>ID</th>
+                        <th style={{ padding: '10px 8px', minWidth: 120 }}>Name</th>
+                        <th style={{ padding: '10px 8px', minWidth: 110 }}>Mobile</th>
+                        <th style={{ padding: '10px 8px', minWidth: 90 }}>City</th>
+                        <th style={{ padding: '10px 8px', minWidth: 80 }}>Status</th>
+                        <th style={{ padding: '10px 8px', minWidth: 120 }}>GST</th>
+                        <th style={{ padding: '10px 8px', minWidth: 110 }}>PAN</th>
+                        <th style={{ padding: '10px 8px', minWidth: 90 }}>Payment</th>
+                        <th style={{ padding: '10px 8px', minWidth: 90 }}>Credit Days</th>
+                        <th style={{ padding: '10px 8px', minWidth: 100 }}>Opening</th>
+                        <th style={{ padding: '10px 8px', minWidth: 180 }}>Products</th>
+                        <th style={{ padding: '10px 8px', minWidth: 120 }}>Remarks</th>
+                        <th style={{ padding: '10px 8px', minWidth: 100 }}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {vendors.map((v, idx) => (
+                        <tr key={idx} style={{ borderBottom: '1px solid #eee' }}>
+                          <td style={{ padding: '8px 6px' }}>{v.vendorId}</td>
+                          <td style={{ padding: '8px 6px' }}>{v.vendorName}</td>
+                          <td style={{ padding: '8px 6px' }}>{v.mobileNumber}</td>
+                          <td style={{ padding: '8px 6px' }}>{v.city}</td>
+                          <td style={{ padding: '8px 6px' }}>{v.status}</td>
+                          <td style={{ padding: '8px 6px' }}>{v.gstNumber}</td>
+                          <td style={{ padding: '8px 6px' }}>{v.panNumber}</td>
+                          <td style={{ padding: '8px 6px' }}>{v.paymentMode}</td>
+                          <td style={{ padding: '8px 6px' }}>{v.creditDays}</td>
+                          <td style={{ padding: '8px 6px' }}>{v.openingBalance}</td>
+                          <td style={{ padding: '8px 6px' }}>
+                            {Array.isArray(v.products) && v.products.length > 0 ? (
+                              <ul style={{ margin: 0, paddingLeft: 16 }}>
+                                {v.products.map((p, i) => (
+                                  <li key={i}>{p.productCategory}{p.brandName ? ` (${p.brandName})` : ''}</li>
+                                ))}
+                              </ul>
+                            ) : null}
+                          </td>
+                          <td style={{ padding: '8px 6px' }}>{v.remarks}</td>
+                          <td style={{ padding: '8px 6px' }}>
+                            <button className="action-btn" style={{ fontSize: 13, padding: '4px 10px' }} onClick={() => {
+                              setBulkBuyVendor({ ...v, idx });
+                              setBulkBuyQuantities({});
+                              setShowBulkBuyModal(true);
+                            }}>
+                              Bulk Buy
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+            {/* Bulk Buy Modal rendered outside table to avoid JSX tag mismatch */}
+            {showBulkBuyModal && bulkBuyVendor && (
+              <div className="modal-overlay" onClick={() => setShowBulkBuyModal(false)}>
+                <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 480 }}>
+                  <h2>Bulk Buy from {bulkBuyVendor.vendorName}</h2>
+                  <form onSubmit={e => {
+                    e.preventDefault();
+                    alert('Bulk buy order placed! (Demo only)\n' +
+                      bulkBuyVendor.products
+                        .map((p: any, i: number) =>
+                          `${p.productCategory}${p.brandName ? ` (${p.brandName})` : ''}: ${bulkBuyQuantities[i] || 0}`
+                        ).join('\n')
+                    );
+                    setShowBulkBuyModal(false);
+                  }}>
+                    <div style={{ marginBottom: 16 }}>
+                      <strong>Select quantities for each product/brand:</strong>
+                    </div>
+                    {bulkBuyVendor.products.map((p: any, i: number) => (
+                      <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
+                        <span style={{ minWidth: 120 }}>{p.productCategory}{p.brandName ? ` (${p.brandName})` : ''}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={bulkBuyQuantities[i] || ''}
+                          onChange={e => {
+                            const val = Math.max(0, Number(e.target.value));
+                            setBulkBuyQuantities(q => ({ ...q, [i]: val }));
+                          }}
+                          style={{ width: 70 }}
+                          placeholder="Qty"
+                        />
+                      </div>
+                    ))}
+                    <div className="modal-actions" style={{ marginTop: 18 }}>
+                      <button type="submit" className="save-btn">Confirm Purchase</button>
+                      <button type="button" className="cancel-btn" onClick={() => setShowBulkBuyModal(false)}>Cancel</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+            {/* Vendor Registration Form Modal */}
+            {showVendorModal && (
+              <div className="modal-overlay" onClick={() => setShowVendorModal(false)}>
+                <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 540 }}>
+                  <h2>Add New Vendor</h2>
+                  <form onSubmit={handleAddVendor}>
+                    {/* 1. Basic Details */}
+                    <div className="form-group">
+                      <label>Vendor ID *</label>
+                      <input
+                        type="text"
+                        value={vendorForm.vendorId}
+                        onChange={e => setVendorForm(f => ({ ...f, vendorId: e.target.value }))}
+                        required
+                        placeholder="e.g., V001"
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label>Vendor Name *</label>
+                      <input
+                        type="text"
+                        value={vendorForm.vendorName}
+                        onChange={e => setVendorForm(f => ({ ...f, vendorName: e.target.value }))}
+                        required
+                        placeholder="e.g., ABC Wholesellers"
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label>Mobile Number</label>
+                      <input
+                        type="text"
+                        value={vendorForm.mobileNumber}
+                        onChange={e => setVendorForm(f => ({ ...f, mobileNumber: e.target.value }))}
+                        placeholder="e.g., 9876543210"
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label>City</label>
+                      <input
+                        type="text"
+                        value={vendorForm.city}
+                        onChange={e => setVendorForm(f => ({ ...f, city: e.target.value }))}
+                        placeholder="e.g., Mumbai"
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label>Status</label>
+                      <select value={vendorForm.status} onChange={e => setVendorForm(f => ({ ...f, status: e.target.value }))}>
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                      </select>
+                    </div>
+                    {/* 2. Business & GST */}
+                    <div className="form-group">
+                      <label>GST Number</label>
+                      <input
+                        type="text"
+                        value={vendorForm.gstNumber}
+                        onChange={e => setVendorForm(f => ({ ...f, gstNumber: e.target.value }))}
+                        placeholder="e.g., 27ABCDE1234F1Z5"
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label>PAN Number</label>
+                      <input
+                        type="text"
+                        value={vendorForm.panNumber}
+                        onChange={e => setVendorForm(f => ({ ...f, panNumber: e.target.value }))}
+                        placeholder="e.g., ABCDE1234F"
+                      />
+                    </div>
+                    {/* 3. Payment & Credit */}
+                    <div className="form-group">
+                      <label>Payment Mode</label>
+                      <select value={vendorForm.paymentMode} onChange={e => setVendorForm(f => ({ ...f, paymentMode: e.target.value }))}>
+                        <option value="">-- Select --</option>
+                        <option value="Cash">Cash</option>
+                        <option value="UPI">UPI</option>
+                        <option value="Bank">Bank</option>
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label>Credit Days</label>
+                      <select value={vendorForm.creditDays} onChange={e => setVendorForm(f => ({ ...f, creditDays: e.target.value }))}>
+                        <option value="">-- Select --</option>
+                        <option value="15">15</option>
+                        <option value="30">30</option>
+                        <option value="45">45</option>
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label>Opening Balance</label>
+                      <input
+                        type="number"
+                        value={vendorForm.openingBalance}
+                        onChange={e => setVendorForm(f => ({ ...f, openingBalance: e.target.value }))}
+                        placeholder="e.g., 10000"
+                      />
+                    </div>
+                    {/* 4. Product Info - Dynamic List */}
+                    <div className="form-group">
+                      <label>Products & Brands</label>
+                      {vendorForm.products.map((p, idx) => (
+                        <div key={idx} style={{ display: 'flex', gap: 8, marginBottom: 8, alignItems: 'center' }}>
+                          <select
+                            value={p.productCategory}
+                            onChange={e => {
+                              const products = vendorForm.products.map((item, i) => i === idx ? { ...item, productCategory: e.target.value } : item)
+                              setVendorForm(f => ({ ...f, products }))
+                            }}
+                          >
+                            <option value="">-- Category --</option>
+                            <option value="Kurtis">Kurtis</option>
+                            <option value="Sarees">Sarees</option>
+                            <option value="Tops">Tops</option>
+                          </select>
+                          <input
+                            type="text"
+                            value={p.brandName}
+                            onChange={e => {
+                              const products = vendorForm.products.map((item, i) => i === idx ? { ...item, brandName: e.target.value } : item)
+                              setVendorForm(f => ({ ...f, products }))
+                            }}
+                            placeholder="Brand Name"
+                            style={{ width: 120 }}
+                          />
+                          {vendorForm.products.length > 1 && (
+                            <button type="button" className="remove-btn" onClick={() => {
+                              setVendorForm(f => ({ ...f, products: f.products.filter((_, i) => i !== idx) }))
+                            }}>✕</button>
+                          )}
+                        </div>
+                      ))}
+                      <button type="button" className="action-btn" style={{ marginTop: 4 }} onClick={() => setVendorForm(f => ({ ...f, products: [...f.products, { productCategory: '', brandName: '' }] }))}>
+                        + Add Product
+                      </button>
+                    </div>
+                    {/* 5. Notes */}
+                    <div className="form-group">
+                      <label>Remarks</label>
+                      <textarea
+                        value={vendorForm.remarks}
+                        onChange={e => setVendorForm(f => ({ ...f, remarks: e.target.value }))}
+                        rows={2}
+                        placeholder="Quality, trust notes, etc."
+                      />
+                    </div>
+                    <div className="modal-actions">
+                      <button type="submit" className="save-btn">Add Vendor</button>
+                      <button type="button" className="cancel-btn" onClick={() => setShowVendorModal(false)}>Cancel</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Print All Labels Section */}
       {activeTab === 'printLabels' && (
         <div className="admin-section">
@@ -326,18 +691,21 @@ const AdminDashboard: React.FC = () => {
         <div className="admin-section">
           <div className="section-header">
             <h2>Product Management</h2>
-            <button
-              className="action-btn"
-              onClick={() => {
-                setForm({ name: '', category: 'Casual Wear', price: 0, originalPrice: 0, purchasePrice: 0, discount: 0, description: '', barcode: '', color: '#000000', is_set: false, sizes: [], setCount: 1, sizeQuantities: {} })
-                setEditingProduct(null)
-                setShowEditModal(true)
-                setIsCreating(true)
-              }}
-            >
-              + Add Product
-            </button>
+            <div style={{ display: 'flex', gap: 12 }}>
+              <button
+                className="action-btn"
+                onClick={() => {
+                  setForm({ name: '', category: 'Casual Wear', price: 0, originalPrice: 0, purchasePrice: 0, discount: 0, description: '', barcode: '', color: '#000000', is_set: false, sizes: [], setCount: 1, sizeQuantities: {}, vendor: null })
+                  setEditingProduct(null)
+                  setShowEditModal(true)
+                  setIsCreating(true)
+                }}
+              >
+                + Add Product
+              </button>
+            </div>
           </div>
+          {/* Vendor Add Modal removed from Products section */}
 
           <div className="products-table">
             <table>

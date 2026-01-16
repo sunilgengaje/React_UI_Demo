@@ -14,7 +14,11 @@ import OrderReceipt from '../pages/OrderReceipt'
 import AdminDashboard from '../pages/AdminDashboard'
 import SaleDashboard from '../pages/SaleDashboard'
 import OfflineSaleDashboard from '../pages/OfflineSaleDashboard'
+
 import InvoiceSettingsPage from '../pages/InvoiceSettingsPage'
+import WholesalerDashboard from '../pages/WholesalerDashboard'
+import WholesalerDashboardHome from '../pages/WholesalerDashboardHome'
+import AddStockMenu from '../pages/AddStockMenu'
 
 
 const RequireOffline: React.FC<{ children: React.ReactElement }> = ({ children }) => {
@@ -85,6 +89,30 @@ const AppRoutes: React.FC = () => {
           <RequireAdmin>
             <SaleDashboard />
           </RequireAdmin>
+        }
+      />
+      <Route
+        path="/WholesalerDashboard"
+        element={
+          <RequireAuth>
+            <WholesalerDashboard />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/wholesale-dashboard"
+        element={
+          <RequireAuth>
+            <WholesalerDashboardHome />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/wholesale-dashboard/add-product"
+        element={
+          <RequireAuth>
+            <AddStockMenu />
+          </RequireAuth>
         }
       />
       {/* 404 */}

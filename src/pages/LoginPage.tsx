@@ -85,6 +85,16 @@ const LoginPage: React.FC = () => {
       navigate('/offline-sale');
       return;
     }
+    if (username === 'wholesaler' && password === 'wh1234') {
+      dispatch(
+        setCredentials({
+          accessToken: 'wholesaler-token',
+          user: { id: 'wholesaler', email: 'wholesaler', role: 'user' },
+        })
+      );
+      navigate('/wholesale-dashboard');
+      return;
+    }
     dispatch(
       setCredentials({
         accessToken: 'demo-token',

@@ -1,4 +1,10 @@
 import React, { useState, useEffect } from 'react';
+// Mock vendor list (replace with API data as needed)
+const vendorList = [
+  { id: 'VEND001', name: 'Vendor One' },
+  { id: 'VEND002', name: 'Vendor Two' },
+  { id: 'VEND003', name: 'Vendor Three' },
+];
 import Barcode from 'react-barcode';
 import {
   Box,
@@ -42,6 +48,7 @@ const AddProductForm: React.FC<AddProductFormProps> = ({
   initialValues,
   mode = 'add',
 }) => {
+  const [selectedVendor, setSelectedVendor] = useState<string>(vendorList[0]?.id || '');
 
   // ✅ ALL HOOKS INSIDE COMPONENT
   const [name, setName] = useState(initialValues?.name || '');
@@ -107,6 +114,7 @@ const AddProductForm: React.FC<AddProductFormProps> = ({
         : Object.entries(sizes)
             .filter(([_, q]) => q > 0)
             .map(([s]) => s),
+      vendorId: selectedVendor,
     };
 
     onSave(payload);
@@ -124,6 +132,29 @@ const AddProductForm: React.FC<AddProductFormProps> = ({
       <CardContent>
         <form onSubmit={handleSubmit} autoComplete="off">
           <Stack spacing={3}>
+            {/* Vendor Dropdown and ID */}
+            <Box display="flex" gap={2} alignItems="center">
+              <TextField
+                select
+                label="Select Vendor"
+                value={selectedVendor}
+                onChange={e => setSelectedVendor(e.target.value)}
+                SelectProps={{ native: true }}
+                sx={{ minWidth: 180 }}
+                helperText="Choose a registered vendor"
+              >
+                {vendorList.map(vendor => (
+                  <option key={vendor.id} value={vendor.id}>{vendor.name} ({vendor.id})</option>
+                ))}
+              </TextField>
+              <TextField
+                label="Vendor ID"
+                value={selectedVendor}
+                InputProps={{ readOnly: true }}
+                sx={{ minWidth: 140 }}
+                helperText="Selected vendor ID"
+              />
+            </Box>
             <Box display="flex" gap={2}>
               <TextField
                 label="Product Name"
@@ -234,22 +265,28 @@ const AddProductForm: React.FC<AddProductFormProps> = ({
                 <Typography variant="body2" mt={1}>Total Set Qty: {totalQuantity}</Typography>
               </Box>
             ) : (
-              <Box>
-                <Typography variant="subtitle2" mb={1}>Enter Quantity per Size:</Typography>
-                <Box display="flex" flexWrap="wrap" gap={1}>
+              <Box sx={{ background: '#f8fafc', borderRadius: 2, p: 2, border: '1px solid #e0e0e0', maxHeight: 350, overflowY: 'auto' }}>
+                <Typography variant="subtitle1" fontWeight={600} mb={1}>
+                  Enter Quantity for Each Size
+                </Typography>
+                <Stack spacing={1.5}>
                   {sizeOptions.map(s => (
-                    <TextField
-                      key={s}
-                      label={s}
-                      type="number"
-                      value={sizes[s] || ''}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleSizeQtyChange(s, +e.target.value)}
-                      sx={{ width: 70 }}
-                      InputProps={{ inputProps: { min: 0 } }}
-                    />
+                    <Box key={s} display="flex" alignItems="center" gap={2}>
+                      <Typography sx={{ minWidth: 48, fontWeight: 500 }}>{s}</Typography>
+                      <TextField
+                        type="number"
+                        value={sizes[s] || ''}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleSizeQtyChange(s, +e.target.value)}
+                        size="small"
+                        variant="outlined"
+                        inputProps={{ min: 0, style: { width: 70 } }}
+                      />
+                    </Box>
                   ))}
-                </Box>
-                <Typography variant="body2" mt={1}>Total Qty: {totalQuantity}</Typography>
+                </Stack>
+                <Typography variant="body2" mt={2} fontWeight={500} color="primary.dark">
+                  Total Qty: {totalQuantity}
+                </Typography>
               </Box>
             )}
             <Divider textAlign="left" sx={{ my: 1 }}>Barcode</Divider>
