@@ -350,30 +350,51 @@ const WholesalerDashboard: React.FC = () => {
         <div className="form-row">
           <label>Available Color</label>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {colorOptions.map(color => (
-              <button
-                type="button"
-                key={color}
-                style={{
-                  padding: '4px 12px',
-                  borderRadius: 6,
-                  border: form.colors.includes(color) ? '2px solid #a21caf' : '1px solid #ccc',
-                  background: form.colors.includes(color) ? color.toLowerCase() : '#f3f4f6',
-                  color: form.colors.includes(color) ? '#fff' : '#222',
-                  fontWeight: 500,
-                  cursor: 'pointer',
-                  minWidth: 60,
-                }}
-                onClick={() => setForm(f => ({
-                  ...f,
-                  colors: f.colors.includes(color)
-                    ? f.colors.filter(c => c !== color)
-                    : [...f.colors, color]
-                }))}
-              >
-                {color}
-              </button>
-            ))}
+            {colorOptions.map(color => {
+              // Try to use a color name for background, fallback to gray if not valid
+              const isSelected = form.colors.includes(color);
+              const background = isSelected ? color.toLowerCase().replace(/ /g, '') : '#f3f4f6';
+              const border = isSelected ? '2px solid #a21caf' : '1px solid #ccc';
+              const textColor = isSelected ? '#fff' : '#222';
+              return (
+                <button
+                  type="button"
+                  key={color}
+                  style={{
+                    padding: '4px 12px',
+                    borderRadius: 6,
+                    border,
+                    background,
+                    color: textColor,
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    minWidth: 60,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                  onClick={() => setForm(f => ({
+                    ...f,
+                    colors: f.colors.includes(color)
+                      ? f.colors.filter(c => c !== color)
+                      : [...f.colors, color]
+                  }))}
+                >
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      width: 16,
+                      height: 16,
+                      borderRadius: '50%',
+                      background: color.toLowerCase().replace(/ /g, ''),
+                      border: '1px solid #ccc',
+                      marginRight: 4,
+                    }}
+                  />
+                  {color}
+                </button>
+              );
+            })}
           </div>
         </div>
         <div className="form-row">
