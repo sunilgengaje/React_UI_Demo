@@ -8,9 +8,10 @@ import { queryClient } from './app/queryClient';
 import { BrowserRouter } from 'react-router-dom';
 import AppRoutes from './routes/ProtectedRoute';
 import './index.css';
+import './styles/theme.css'
+import '@fontsource/inter/400.css'
+import '@fontsource/inter/600.css'
 
-// Auto-logout on every app load (development only)
-store.dispatch(logout());
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

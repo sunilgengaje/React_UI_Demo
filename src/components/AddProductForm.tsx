@@ -48,6 +48,9 @@ const AddProductForm: React.FC<AddProductFormProps> = ({
   initialValues,
   mode = 'add',
 }) => {
+  // Image upload state
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [selectedVendor, setSelectedVendor] = useState<string>(vendorList[0]?.id || '');
 
   // ✅ ALL HOOKS INSIDE COMPONENT
@@ -95,10 +98,39 @@ const AddProductForm: React.FC<AddProductFormProps> = ({
     setSizes(prev => ({ ...prev, [size]: qty }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
 
-    const payload = {
+  // Helper: get access token (from localStorage, context, etc.)
+  const getAccessToken = () => {
+    return localStorage.getItem('access_token') || '';
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    setSuccess(null);
+
+
+    let image_blob: string | undefined = undefined;
+    if (imageFile) {
+      // Read file as base64
+      image_blob = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = reader.result as string;
+          // Remove data URL prefix if present
+          const base64 = result.split(',')[1] || result;
+          resolve(base64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(imageFile);
+      });
+    }
+
+    const payload: any = {
       name,
       category,
       color,
@@ -115,9 +147,36 @@ const AddProductForm: React.FC<AddProductFormProps> = ({
             .filter(([_, q]) => q > 0)
             .map(([s]) => s),
       vendorId: selectedVendor,
+      ...(image_blob ? { image_blob } : {}),
     };
 
-    onSave(payload);
+    try {
+      const res = await fetch('http://localhost:1111/api/products', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${getAccessToken()}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const text = await res.text();
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        json = null;
+      }
+      if (res.ok) {
+        setSuccess('Product added successfully!');
+        onSave(payload); // Optionally pass response
+      } else {
+        setError(json?.detail || text || 'Failed to add product');
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Network error');
+    } finally {
+      setLoading(false);
+    }
   };
 
   // ✅ RETURN INSIDE COMPONENT
@@ -130,8 +189,57 @@ const AddProductForm: React.FC<AddProductFormProps> = ({
       />
       <Divider />
       <CardContent>
+        {error && (
+          <Typography color="error" sx={{ mb: 2 }}>{error}</Typography>
+        )}
+        {success && (
+          <Typography color="success.main" sx={{ mb: 2 }}>{success}</Typography>
+        )}
         <form onSubmit={handleSubmit} autoComplete="off">
           <Stack spacing={3}>
+            {/* Image Upload UI */}
+            <Box>
+              <Typography variant="subtitle2" mb={1}>Product Image</Typography>
+              <Box display="flex" alignItems="center" gap={2}>
+                <Button
+                  variant="outlined"
+                  component="label"
+                  sx={{ minWidth: 120 }}
+                >
+                  {imageFile ? 'Change Image' : 'Browse Image'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={e => {
+                      const file = e.target.files?.[0] || null;
+                      setImageFile(file);
+                      if (file) {
+                        const reader = new FileReader();
+                        reader.onload = () => setImagePreview(reader.result as string);
+                        reader.readAsDataURL(file);
+                      } else {
+                        setImagePreview(null);
+                      }
+                    }}
+                  />
+                </Button>
+                {imageFile && (
+                  <Button
+                    variant="text"
+                    color="error"
+                    onClick={() => { setImageFile(null); setImagePreview(null); }}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </Box>
+              {imagePreview && (
+                <Box mt={2}>
+                  <img src={imagePreview} alt="Preview" style={{ maxWidth: 180, maxHeight: 180, borderRadius: 8, border: '1px solid #eee' }} />
+                </Box>
+              )}
+            </Box>
             {/* Vendor Dropdown and ID */}
             <Box display="flex" gap={2} alignItems="center">
               <TextField
@@ -165,6 +273,33 @@ const AddProductForm: React.FC<AddProductFormProps> = ({
                 InputProps={{ startAdornment: <InputAdornment position="start"><LocalOfferIcon color="action" /></InputAdornment> }}
                 helperText="Enter the product's display name."
               />
+            </Box>
+            {/* Label Image Upload - moved below product name for visibility */}
+            <Box mt={2}>
+              <Typography variant="subtitle2" mb={1}>Upload Label Image</Typography>
+              <Button
+                variant="outlined"
+                component="label"
+                sx={{ minWidth: 120 }}
+              >
+                Browse Label Image
+                <input
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={e => {
+                    // You can add state for label image if needed
+                    // For now, just log or handle as required
+                    const file = e.target.files?.[0] || null;
+                    if (file) {
+                      // handle label image file
+                      // e.g., setLabelImageFile(file)
+                    }
+                  }}
+                />
+              </Button>
+            </Box>
+            <Box display="flex" gap={2}>
               <TextField
                 label="Category"
                 value={category}
@@ -303,8 +438,8 @@ const AddProductForm: React.FC<AddProductFormProps> = ({
                 <Tooltip title="This barcode is auto-generated and unique."><InfoOutlinedIcon color="info" /></Tooltip>
               </Box>
             )}
-            <Button type="submit" variant="contained" color="primary" size="large" sx={{ mt: 2, borderRadius: 2, fontWeight: 600 }}>
-              {mode === 'edit' ? 'Save Changes' : 'Save Product'}
+            <Button type="submit" variant="contained" color="primary" size="large" sx={{ mt: 2, borderRadius: 2, fontWeight: 600 }} disabled={loading}>
+              {loading ? 'Saving...' : (mode === 'edit' ? 'Save Changes' : 'Save Product')}
             </Button>
           </Stack>
         </form>

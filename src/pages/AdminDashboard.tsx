@@ -12,7 +12,8 @@ import { logout } from '../features/auth/authSlice'
 import './Dashboard.css'
 import type { Product } from '../features/ecommerce/productSlice'
 import { updateProduct, removeProduct } from '../features/ecommerce/productSlice'
-import { addProduct as addProductApi, getProducts } from '../api/products.api'
+import { addProductApi, getProducts } from '../api/products.api'
+
 import { useQuery } from '@tanstack/react-query'
 import { setOrderStatus } from '../features/ecommerce/orderSlice'
 import type { Order } from '../features/ecommerce/orderSlice'
@@ -28,12 +29,42 @@ const top100Films = [
 ]
 
 const AdminDashboard: React.FC = () => {
+  // Latest product state (unused, can be removed)
+  // const [latestProduct, setLatestProduct] = useState<any>(null);
+  // useEffect(() => {
+  //   getLatestProduct().then(res => {
+  //     if (res.status === 'success') {
+  //       setLatestProduct(res.data);
+  //     }
+  //   });
+  // }, []);
+
+  // State for product details modal
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const navigate = useNavigate()
   const dispatch = useDispatch()
-  const { data: products = [], refetch: refetchProducts } = useQuery({
+  const {
+    data: productsResponse,
+    refetch: refetchProducts,
+    isFetching: productsLoading,
+    isError: productsError,
+  } = useQuery({
     queryKey: ['products'],
     queryFn: getProducts
-  })
+  });
+  // Support both Product[] and DynamicResponse
+  let products: Product[] = [];
+  if (Array.isArray(productsResponse)) {
+    products = productsResponse;
+  } else if (
+    productsResponse &&
+    typeof productsResponse === 'object' &&
+    'data' in productsResponse &&
+    Array.isArray((productsResponse as any).data)
+  ) {
+    products = (productsResponse as any).data;
+  }
   const categories = useSelector((s: RootState) => s.products.categories)
   const orders = useSelector((s: RootState) => s.orders.orders)
   const user = useSelector((s: RootState) => s.auth.user)
@@ -41,7 +72,7 @@ const AdminDashboard: React.FC = () => {
   // Stats calculations
   const totalProducts = products.length
   const totalOrders = orders.length
-  const totalSales = orders.reduce((sum, o) => sum + (o.total || 0), 0)
+  const totalSales = orders.reduce((sum: number, o: Order) => sum + (o.total || 0), 0)
   const pendingOrders = orders.filter(o => o.orderStatus === 'confirmed').length
   const completedOrders = orders.filter(o => o.orderStatus === 'delivered').length
   const cancelledOrders = orders.filter(o => o.orderStatus === 'cancelled').length
@@ -66,6 +97,7 @@ const AdminDashboard: React.FC = () => {
     sizes: [] as string[], // for set mode: selected sizes
     setCount: 1, // for set mode: number of sets
     sizeQuantities: {} as Record<string, number>, // for non-set mode: {size: quantity}
+    image: undefined as string | undefined, // add image to form state
   })
     // For download label after create
     const [showDownloadLabel, setShowDownloadLabel] = useState(false)
@@ -84,6 +116,7 @@ const AdminDashboard: React.FC = () => {
   const handleEditProduct = (product: Product) => {
     setEditingProduct(product)
     setForm({
+      vendor: null,
       name: product.name,
       category: product.category,
       price: product.price,
@@ -97,6 +130,7 @@ const AdminDashboard: React.FC = () => {
       sizes: product.sizes || [],
       setCount: product.setCount || 1,
       sizeQuantities: product.sizeQuantities || {},
+      image: (product as any).image || undefined,
     })
     setShowEditModal(true)
     setIsCreating(false)
@@ -129,12 +163,12 @@ const AdminDashboard: React.FC = () => {
   }
 
   const handleSaveProduct = async () => {
-    let barcode = form.barcode?.trim()
+    let barcode = form.barcode?.trim();
     if (!barcode) {
-      const catCode = (form.category || 'GENERIC').replace(/\s+/g, '').toUpperCase().slice(0, 8)
-      const ts = Math.floor(Date.now() / 1000)
-      const rand = Math.floor(1000 + Math.random() * 9000)
-      barcode = `${catCode}-${ts}-${rand}`
+      const catCode = (form.category || 'GENERIC').replace(/\s+/g, '').toUpperCase().slice(0, 8);
+      const ts = Math.floor(Date.now() / 1000);
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      barcode = `${catCode}-${ts}-${rand}`;
     }
     let sizes: string[] = [];
     let sizeQuantities: Record<string, number> = {};
@@ -142,20 +176,17 @@ const AdminDashboard: React.FC = () => {
     if (form.is_set) {
       sizes = form.sizes;
       setCount = form.setCount;
-      // Each selected size counts as 1 per set, total quantity = sizes.length * setCount
       sizeQuantities = {};
       sizes.forEach(size => {
         sizeQuantities[size] = setCount;
       });
     } else {
-      // Non-set: user enters quantity per size
       sizeQuantities = form.sizeQuantities;
       sizes = Object.keys(sizeQuantities).filter(size => sizeQuantities[size] > 0);
       setCount = 1;
     }
     if (isCreating) {
       const newProduct = {
-        id: Date.now().toString(),
         name: form.name,
         category: form.category,
         price: form.price,
@@ -169,15 +200,17 @@ const AdminDashboard: React.FC = () => {
         sizes,
         setCount,
         sizeQuantities,
-      }
+        vendor: form.vendor,
+        image: form.image || null,
+      };
       try {
-        const created = await addProductApi(newProduct)
-        setDownloadLabelProduct(created)
-        setShowDownloadLabel(true)
-        await refetchProducts()
-      } catch (err) {
-        alert('Failed to add product: ' + (err as Error).message)
-        return
+        const created = await addProductApi(newProduct);
+        setDownloadLabelProduct(created.data || created);
+        setShowDownloadLabel(true);
+        await refetchProducts();
+      } catch (err: any) {
+        alert('Failed to add product: ' + (err?.response?.data?.detail || err.message || err));
+        return;
       }
     } else if (editingProduct) {
       dispatch(updateProduct({
@@ -187,9 +220,9 @@ const AdminDashboard: React.FC = () => {
         sizes,
         setCount,
         sizeQuantities,
-      }))
+      }));
     }
-    setShowEditModal(false)
+    setShowEditModal(false);
     setForm({
       vendor: null,
       name: '',
@@ -205,8 +238,9 @@ const AdminDashboard: React.FC = () => {
       sizes: [],
       setCount: 1,
       sizeQuantities: {},
-    })
-  }
+      image: undefined,
+    });
+  };
 
   const handleDeleteProduct = (id: string) => {
     if (confirm('Are you sure you want to delete this product?')) {
@@ -324,19 +358,32 @@ const AdminDashboard: React.FC = () => {
       {/* Products Section */}
       {activeTab === 'products' && (
         <div className="admin-section">
-          <div className="section-header">
+
+          <div className="section-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
             <h2>Product Management</h2>
-            <button
-              className="action-btn"
-              onClick={() => {
-                setForm({ name: '', category: 'Casual Wear', price: 0, originalPrice: 0, purchasePrice: 0, discount: 0, description: '', barcode: '', color: '#000000', is_set: false, sizes: [], setCount: 1, sizeQuantities: {} })
-                setEditingProduct(null)
-                setShowEditModal(true)
-                setIsCreating(true)
-              }}
-            >
-              + Add Product
-            </button>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                className="action-btn"
+                onClick={async () => {
+                  await refetchProducts();
+                }}
+                style={{ background: '#2563eb', color: '#fff', fontWeight: 600, borderRadius: 6, padding: '7px 18px', fontSize: 15, boxShadow: '0 1px 4px rgba(37,99,235,0.10)' }}
+                title="Refresh product list"
+              >
+                ⟳ Refresh
+              </button>
+              <button
+                className="action-btn"
+                onClick={() => {
+                  setForm({ vendor: null, name: '', category: 'Casual Wear', price: 0, originalPrice: 0, purchasePrice: 0, discount: 0, description: '', barcode: '', color: '#000000', is_set: false, sizes: [], setCount: 1, sizeQuantities: {}, image: undefined })
+                  setEditingProduct(null)
+                  setShowEditModal(true)
+                  setIsCreating(true)
+                }}
+              >
+                + Add Product
+              </button>
+            </div>
           </div>
 
           <div className="products-table">
@@ -381,13 +428,40 @@ const AdminDashboard: React.FC = () => {
                         >
                           Print Price Label
                         </button>
+                        <button
+                          className="details-btn"
+                          style={{ marginLeft: 6, background: '#f1f5f9', color: '#2563eb', border: '1px solid #2563eb', borderRadius: 5, padding: '4px 10px', fontWeight: 600, fontSize: 14, cursor: 'pointer' }}
+                          onClick={() => {
+                            setDetailProduct(product);
+                            setShowDetailModal(true);
+                          }}
+                        >
+                          Details
+                        </button>
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
                     <td colSpan={5} style={{ textAlign: 'center', color: '#888' }}>
-                      No products found.
+                      {productsLoading ? (
+                        <span>Loading products...</span>
+                      ) : productsError ? (
+                        <span>Error loading products.</span>
+                      ) : (
+                        <>
+                          No products found.<br />
+                          <button
+                            className="action-btn"
+                            style={{ marginTop: 10, background: '#2563eb', color: '#fff', fontWeight: 600, borderRadius: 6, padding: '7px 18px', fontSize: 15, boxShadow: '0 1px 4px rgba(37,99,235,0.10)' }}
+                            onClick={async () => {
+                              await refetchProducts();
+                            }}
+                          >
+                            ⟳ Try to reload
+                          </button>
+                        </>
+                      )}
                     </td>
                   </tr>
                 )}
@@ -542,6 +616,7 @@ const AdminDashboard: React.FC = () => {
                 <span className="metric-value">${avgOrderValue.toFixed(2)}</span>
               </div>
               <div className="metric">
+                   
                             <div className="modal-actions">
                               <button type="submit" className="save-btn">
                                 {isCreating ? 'Create Product' : 'Update Product'}
@@ -575,7 +650,7 @@ const AdminDashboard: React.FC = () => {
               </div>
               <div className="metric">
                 <span className="metric-label">Avg Discount:</span>
-                <span className="metric-value">{(products.reduce((sum, p) => sum + p.discount, 0) / Math.max(totalProducts, 1)).toFixed(1)}%</span>
+                <span className="metric-value">{(products.reduce((sum: number, p: Product) => sum + (p.discount || 0), 0) / Math.max(totalProducts, 1)).toFixed(1)}%</span>
               </div>
             </div>
 
@@ -640,8 +715,8 @@ const AdminDashboard: React.FC = () => {
                         <button
                           className="remove-btn"
                           onClick={() => {
-                            if (products.some(p => p.category === cat)) {
-                              alert(`Cannot delete "${cat}" - it has ${products.filter(p => p.category === cat).length} product(s)`)
+                            if (products.some((p: Product) => p.category === cat)) {
+                              alert(`Cannot delete "${cat}" - it has ${products.filter((p: Product) => p.category === cat).length} product(s)`)
                             } else {
                               setAllCategories(allCategories.filter(c => c !== cat))
                             }
@@ -757,7 +832,7 @@ const AdminDashboard: React.FC = () => {
       {/* Edit Product Modal */}
       {showEditModal && (
         <div className="modal-overlay" onClick={() => setShowEditModal(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 16, boxShadow: '0 8px 32px rgba(0,0,0,0.18)' }}>
             <h2>{isCreating ? 'Add New Product' : 'Edit Product'}</h2>
             <p className="modal-subtitle">{isCreating ? 'Create a new product and add it to your catalog' : 'Update the product information'}</p>
             <form
@@ -799,6 +874,7 @@ const AdminDashboard: React.FC = () => {
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   required
+                  style={{ width: 'auto', maxWidth: 340 }}
                 />
                 <small className="hint">Enter a descriptive product name (50 chars max recommended)</small>
               </div>
@@ -832,6 +908,7 @@ const AdminDashboard: React.FC = () => {
                     required
                     min="1"
                     step="0.01"
+                    style={{ width: 140 }}
                   />
                   <small className="hint">Current selling price (in your currency)</small>
                 </div>
@@ -844,6 +921,7 @@ const AdminDashboard: React.FC = () => {
                     onChange={(e) => setForm({ ...form, originalPrice: Number(e.target.value) })}
                     min="0"
                     step="0.01"
+                    style={{ width: 140 }}
                   />
                   <small className="hint">Price before discount (for display only)</small>
                 </div>
@@ -856,6 +934,7 @@ const AdminDashboard: React.FC = () => {
                     onChange={(e) => setForm({ ...form, purchasePrice: Number(e.target.value) })}
                     min="0"
                     step="0.01"
+                    style={{ width: 140 }}
                   />
                   <small className="hint">Purchase price (cost to you)</small>
                 </div>
@@ -871,9 +950,11 @@ const AdminDashboard: React.FC = () => {
                   min="0"
                   max="100"
                   step="0.1"
+                  style={{ width: 140 }}
                 />
                 <small className="hint">Discount percentage (0-100). Auto-calculated if original price is set.</small>
               </div>
+
 
 
               <div className="form-group">
@@ -883,9 +964,12 @@ const AdminDashboard: React.FC = () => {
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   rows={4}
+                  style={{ width: 340 }}
                 />
                 <small className="hint">Provide detailed information about the product (200 chars recommended)</small>
               </div>
+
+
 
               <div className="form-group">
                 <label>Color</label>
@@ -1105,6 +1189,77 @@ const AdminDashboard: React.FC = () => {
                                 <li>Add detailed descriptions to improve SEO and customer understanding</li>
                                 <li>Organize products into proper categories</li>
                               </ul>
+                            </div>
+                            {/* Image Upload Section (below Tips) */}
+                            <div className="form-group" style={{
+                              background: '#f8fafc',
+                              borderRadius: 12,
+                              boxShadow: '0 2px 8px rgba(37,99,235,0.08)',
+                              padding: '18px 18px 14px 18px',
+                              margin: '18px 0 0 0',
+                              maxWidth: 400,
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'flex-start',
+                            }}>
+                              <label style={{
+                                fontWeight: 700,
+                                fontSize: '1.08rem',
+                                color: '#1e293b',
+                                marginBottom: 10,
+                                display: 'block',
+                                letterSpacing: 0.2,
+                                background: 'rgba(230,240,255,0.7)',
+                                padding: '4px 10px',
+                                borderRadius: 6,
+                                boxShadow: '0 1px 4px rgba(37,99,235,0.07)'
+                              }}>Product Image</label>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 18, width: '100%' }}>
+                                <input
+                                  id="product-image-upload"
+                                  type="file"
+                                  accept="image/*"
+                                  style={{ display: 'none' }}
+                                  onChange={e => {
+                                    const file = e.target.files && e.target.files[0];
+                                    if (file) {
+                                      const reader = new FileReader();
+                                      reader.onload = ev => {
+                                        setForm(f => ({ ...f, image: ev.target?.result as string }));
+                                      };
+                                      reader.readAsDataURL(file);
+                                    }
+                                  }}
+                                />
+                                <label htmlFor="product-image-upload" className="browse-btn" style={{
+                                  display: 'inline-block',
+                                  padding: '8px 22px',
+                                  background: '#2563eb',
+                                  color: '#fff',
+                                  borderRadius: 6,
+                                  cursor: 'pointer',
+                                  fontWeight: 600,
+                                  marginBottom: 0,
+                                  marginRight: 10,
+                                  fontSize: 16,
+                                  boxShadow: '0 1px 4px rgba(37,99,235,0.10)'
+                                }}>
+                                  Browse
+                                </label>
+                                {form.image && (
+                                  <img src={form.image} alt="Preview" style={{ height: 54, borderRadius: 8, border: '1.5px solid #2563eb', marginLeft: 8, boxShadow: '0 2px 8px rgba(37,99,235,0.10)' }} />
+                                )}
+                              </div>
+                              {form.image && (
+                                <div style={{ marginTop: 8, color: '#2563eb', fontWeight: 500, fontSize: 13 }}>
+                                  Image selected
+                                </div>
+                              )}
+                              {!form.image && (
+                                <div style={{ marginTop: 8, color: '#64748b', fontSize: 13 }}>
+                                  No image selected
+                                </div>
+                              )}
                             </div>
                             <div className="modal-actions">
                               <button type="submit" className="save-btn">

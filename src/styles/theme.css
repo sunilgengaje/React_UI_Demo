@@ -1,0 +1,26 @@
+:root {
+  --primary: #2563eb;
+  --primary-dark: #1e40af;
+  --accent: #4f8cff;
+  --danger: #e53935;
+  --bg: #f5f7fa;
+  --bg-card: #fff;
+  --text-main: #222;
+  --text-muted: #888;
+  --border: #e0e0e0;
+  --radius: 14px;
+  --shadow: 0 2px 12px 0 rgba(31,38,135,0.10);
+  --font-main: 'Inter', 'Roboto', Arial, sans-serif;
+}
+
+body {
+  font-family: var(--font-main);
+  background: var(--bg);
+  color: var(--text-main);
+  margin: 0;
+  padding: 0;
+}
+
+input, button, textarea {
+  font-family: inherit;
+}

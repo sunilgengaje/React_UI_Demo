@@ -1,3 +1,5 @@
+import OrderPage from '../pages/OrderPage';
+import ProfileScreen from '../pages/ProfileScreen'
 // src/routes/ProtectedRoute.tsx
 import React from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
@@ -59,6 +61,15 @@ const AppRoutes: React.FC = () => {
       <Route path="/checkout" element={<Checkout />} />
       <Route path="/order-receipt" element={<OrderReceipt />} />
       <Route path="/invoice-settings" element={<InvoiceSettingsPage />} />
+      <Route path="/account/orders" element={<RequireAuth><OrderPage /></RequireAuth>} />
+      <Route
+        path="/profile"
+        element={
+          <RequireAuth>
+            <ProfileScreen />
+          </RequireAuth>
+        }
+      />
       <Route
         path="/dashboard"
         element={

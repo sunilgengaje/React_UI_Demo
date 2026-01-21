@@ -7,6 +7,9 @@ interface User {
   email?: string
   name?: string
   role?: 'admin' | 'user' | 'offline'
+  mobile?: string
+  altMobile?: string
+  address?: string
 }
 
 interface AuthState {

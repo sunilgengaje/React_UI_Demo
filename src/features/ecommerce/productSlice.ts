@@ -15,6 +15,7 @@ export interface Product {
   sizes?: string[];
   setCount?: number;
   sizeQuantities?: Record<string, number>;
+  image?: string;
 }
 interface ProductState {
   products: Product[]

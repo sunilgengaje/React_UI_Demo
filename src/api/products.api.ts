@@ -1,13 +1,39 @@
-export async function getProducts(): Promise<Product[]> {
-  const response = await axiosClient.get<Product[]>('/products/');
-  return response.data;
-}
+
 import axiosClient from './axiosClient';
 
-import type { Product as ReduxProduct } from '../features/ecommerce/productSlice';
-export type Product = ReduxProduct;
+// Duplicate Product type for runtime compatibility (avoid 'import type' for Vite/esbuild)
+export interface Product {
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+  originalPrice: number;
+  purchasePrice: number;
+  discount: number;
+  description?: string;
+  barcode: string;
+  color?: string;
+  is_set?: boolean;
+  sizes?: string[];
+  setCount?: number;
+  sizeQuantities?: Record<string, number>;
+  image?: string;
+}
 
-export async function addProduct(product: Product): Promise<Product> {
-  const response = await axiosClient.post<Product>('/products/', product);
+const API_BASE = 'http://localhost:1111/api';
+
+// Fetch the latest product
+export async function getLatestProduct() {
+  const response = await axiosClient.get('http://localhost:1111/api/products-latest');
+  return response.data;
+}
+
+export async function addProductApi(product: any) {
+  const response = await axiosClient.post(`${API_BASE}/products`, product);
+  return response.data;
+}
+
+export async function getProducts(): Promise<Product[]> {
+  const response = await axiosClient.get<Product[]>(`${API_BASE}/products`);
   return response.data;
 }
