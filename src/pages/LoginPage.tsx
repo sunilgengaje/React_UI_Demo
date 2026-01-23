@@ -122,6 +122,7 @@ const LoginPage: React.FC = () => {
           user,
         })
       );
+      localStorage.setItem('accessToken', result.data.accessToken);
       setLoginLoading(false);
       // Always use backend-provided dashboard path if present
       const dashboard = result.data.dashboard;

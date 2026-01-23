@@ -14,6 +14,7 @@ export function useAuth() {
     const data = await loginApi(email, password);
     // { accessToken, user }
     dispatch(setCredentials({ accessToken: data.accessToken, user: data.user }));
+    localStorage.setItem('accessToken', data.accessToken); // Store token for fetch usage
     return data;
   }, [dispatch]);
 

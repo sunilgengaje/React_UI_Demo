@@ -1,3 +1,60 @@
+// Image cell component to handle error state per image
+type ProductImageCellProps = { image_api_url?: string; image_base64?: string; name: string; large?: boolean };
+const ProductImageCell: React.FC<ProductImageCellProps> = ({ image_api_url, image_base64, name, large }) => {
+    // Debug: log props on every render
+    console.log('ProductImageCell props:', { image_api_url, image_base64, name, large });
+  const [imgSrc, setImgSrc] = React.useState('/default-product.png');
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:1111';
+  const accessToken = localStorage.getItem('accessToken'); // Or get from Redux if needed
+
+  React.useEffect(() => {
+    if (image_base64) {
+      setImgSrc(image_base64.startsWith('data:') ? image_base64 : `data:image/png;base64,${image_base64}`);
+    } else if (image_api_url && accessToken) {
+      // Debug log for troubleshooting
+      console.log('ProductImageCell fetch:', {
+        url: `${apiBaseUrl}${image_api_url}`,
+        token: accessToken
+      });
+      fetch(`${apiBaseUrl}${image_api_url}`, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      })
+        .then(res => {
+          console.log('ProductImageCell fetch response:', {
+            url: `${apiBaseUrl}${image_api_url}`,
+            status: res.status,
+            ok: res.ok
+          });
+          return res.ok ? res.blob() : null;
+        })
+        .then(blob => {
+          if (blob) {
+            setImgSrc(URL.createObjectURL(blob));
+          } else {
+            setImgSrc('/default-product.png');
+          }
+        })
+        .catch((err) => {
+          console.log('ProductImageCell fetch error:', err);
+          setImgSrc('/default-product.png');
+        });
+    } else {
+      setImgSrc('/default-product.png');
+    }
+  }, [image_api_url, image_base64, accessToken, apiBaseUrl]);
+
+  return (
+    <img
+      src={imgSrc}
+      alt={name}
+      style={large
+        ? { height: 120, width: 120, borderRadius: 10, objectFit: 'cover', background: '#f3f4f6', marginBottom: 12 }
+        : { height: 40, width: 40, borderRadius: 6, objectFit: 'cover', background: '#f3f4f6' }
+      }
+      onError={() => setImgSrc('/default-product.png')}
+    />
+  );
+};
 import React, { useState, useEffect, useRef } from 'react'
 import Autocomplete from '@mui/material/Autocomplete'
 import TextField from '@mui/material/TextField'
@@ -29,16 +86,10 @@ const top100Films = [
 ]
 
 const AdminDashboard: React.FC = () => {
-  // Latest product state (unused, can be removed)
-  // const [latestProduct, setLatestProduct] = useState<any>(null);
-  // useEffect(() => {
-  //   getLatestProduct().then(res => {
-  //     if (res.status === 'success') {
-  //       setLatestProduct(res.data);
-  //     }
-  //   });
-  // }, []);
-
+  // Local state for admin modals/forms
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const sizeOptions = ['XS','S','M','L','XL','XXL','3XL','4XL','5XL','6XL','7XL','8XL','9XL','10XL','Free Size'];
   // State for product details modal
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
@@ -65,23 +116,28 @@ const AdminDashboard: React.FC = () => {
   ) {
     products = (productsResponse as any).data;
   }
+
+
+
+
+
   const categories = useSelector((s: RootState) => s.products.categories)
   const orders = useSelector((s: RootState) => s.orders.orders)
   const user = useSelector((s: RootState) => s.auth.user)
 
-  // Stats calculations
-  const totalProducts = products.length
-  const totalOrders = orders.length
-  const totalSales = orders.reduce((sum: number, o: Order) => sum + (o.total || 0), 0)
-  const pendingOrders = orders.filter(o => o.orderStatus === 'confirmed').length
-  const completedOrders = orders.filter(o => o.orderStatus === 'delivered').length
-  const cancelledOrders = orders.filter(o => o.orderStatus === 'cancelled').length
-  const avgOrderValue = totalOrders > 0 ? totalSales / totalOrders : 0
+  // Stats calculations (must be after products/orders are defined and assigned)
+  const totalProducts = products.length;
+  const totalOrders = orders.length;
+  const totalSales = orders.reduce((sum: number, o: Order) => sum + (o.total || 0), 0);
+  const pendingOrders = orders.filter(o => o.orderStatus === 'confirmed').length;
+  const completedOrders = orders.filter(o => o.orderStatus === 'delivered').length;
+  const cancelledOrders = orders.filter(o => o.orderStatus === 'cancelled').length;
+  const avgOrderValue = totalOrders > 0 ? totalSales / totalOrders : 0;
 
-  // Local state for admin modals/forms
-  const [showEditModal, setShowEditModal] = useState(false)
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
-  const sizeOptions = ['XS','S','M','L','XL','XXL','3XL','4XL','5XL','6XL','7XL','8XL','9XL','10XL','Free Size'];
+
+
+
+
   const [form, setForm] = useState({
     vendor: null as null | { label: string; year: number },
     name: '',
@@ -97,8 +153,8 @@ const AdminDashboard: React.FC = () => {
     sizes: [] as string[], // for set mode: selected sizes
     setCount: 1, // for set mode: number of sets
     sizeQuantities: {} as Record<string, number>, // for non-set mode: {size: quantity}
-    image: undefined as string | undefined, // add image to form state
-  })
+    image: undefined as string | undefined // add image to form state
+  });
     // For download label after create
     const [showDownloadLabel, setShowDownloadLabel] = useState(false)
     const [downloadLabelProduct, setDownloadLabelProduct] = useState<Product | null>(null)
@@ -390,6 +446,7 @@ const AdminDashboard: React.FC = () => {
             <table>
               <thead>
                 <tr>
+                  <th>Image</th>
                   <th>Name</th>
                   <th>Category</th>
                   <th>Price</th>
@@ -401,6 +458,9 @@ const AdminDashboard: React.FC = () => {
                 {Array.isArray(products) && products.length > 0 ? (
                   products.map((product) => (
                     <tr key={product.id}>
+                      <td>
+                        <ProductImageCell image_api_url={(product as any).image_api_url} image_base64={(product as any).image_base64} name={product.name} />
+                      </td>
                       <td>{product.name}</td>
                       <td>{product.category}</td>
                       <td>${product.price}</td>
@@ -431,8 +491,22 @@ const AdminDashboard: React.FC = () => {
                         <button
                           className="details-btn"
                           style={{ marginLeft: 6, background: '#f1f5f9', color: '#2563eb', border: '1px solid #2563eb', borderRadius: 5, padding: '4px 10px', fontWeight: 600, fontSize: 14, cursor: 'pointer' }}
-                          onClick={() => {
-                            setDetailProduct(product);
+                          onClick={async () => {
+                            const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:1111';
+                            const token = localStorage.getItem('accessToken');
+                            const headers = { Authorization: `Bearer ${token}` };
+                            console.log('Details fetch token:', token);
+                            console.log('Details fetch headers:', headers);
+                            try {
+                              const res = await fetch(`${apiBaseUrl}/api/products/${product.id}`, {
+                                headers
+                              });
+                              console.log('Details fetch response status:', res.status);
+                              const data = await res.json();
+                              setDetailProduct(data.data);
+                            } catch (e) {
+                              setDetailProduct(product); // fallback
+                            }
                             setShowDetailModal(true);
                           }}
                         >
@@ -443,7 +517,7 @@ const AdminDashboard: React.FC = () => {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={5} style={{ textAlign: 'center', color: '#888' }}>
+                    <td colSpan={6} style={{ textAlign: 'center', color: '#888' }}>
                       {productsLoading ? (
                         <span>Loading products...</span>
                       ) : productsError ? (
@@ -465,6 +539,35 @@ const AdminDashboard: React.FC = () => {
                     </td>
                   </tr>
                 )}
+                          {/* Product Details Modal */}
+                          {showDetailModal && detailProduct && (
+                            <div className="modal-overlay" onClick={() => setShowDetailModal(false)}>
+                              <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 420, padding: 24 }}>
+                                <h2>Product Details</h2>
+                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 16 }}>
+                                <ProductImageCell image_api_url={(detailProduct as any)?.image_api_url} image_base64={(detailProduct as any)?.image_base64} name={detailProduct?.name || ''} large={true} />
+                                  // Image cell component to handle error state per image
+                                  <div style={{ fontWeight: 600, fontSize: 20 }}>{detailProduct.name}</div>
+                                  <div style={{ color: '#64748b', fontSize: 15 }}>{detailProduct.category}</div>
+                                </div>
+                                <div style={{ marginBottom: 10 }}><strong>Category:</strong> {detailProduct.category}</div>
+                                <div style={{ marginBottom: 10 }}><strong>Color:</strong> <span style={{ background: detailProduct.color, padding: '2px 10px', borderRadius: 6 }}>{detailProduct.color}</span></div>
+                                <div style={{ marginBottom: 10 }}><strong>Purchase Price:</strong> {detailProduct.purchase_price}</div>
+                                <div style={{ marginBottom: 10 }}><strong>Price:</strong> ${detailProduct.price}</div>
+                                <div style={{ marginBottom: 10 }}><strong>Original Price:</strong> {detailProduct.original_price}</div>
+                                <div style={{ marginBottom: 10 }}><strong>Discount:</strong> {detailProduct.discount}%</div>
+                                <div style={{ marginBottom: 10 }}><strong>Barcode:</strong> {detailProduct.barcode}</div>
+                                <div style={{ marginBottom: 10 }}><strong>Description:</strong> {detailProduct.description || 'N/A'}</div>
+                                <div style={{ marginBottom: 10 }}><strong>Is Set:</strong> {detailProduct.is_set ? 'Yes' : 'No'}</div>
+                                <div style={{ marginBottom: 10 }}><strong>Sizes:</strong> {Array.isArray(detailProduct.sizes) ? detailProduct.sizes.join(', ') : detailProduct.sizes}</div>
+                                <div style={{ marginBottom: 10 }}><strong>Set Count:</strong> {detailProduct.set_count}</div>
+                                <div style={{ marginBottom: 10 }}><strong>Size Quantities:</strong> {JSON.stringify(detailProduct.size_quantities)}</div>
+                                <div style={{ marginBottom: 10 }}><strong>Vendor ID:</strong> {detailProduct.vendor_id}</div>
+                                <div style={{ marginBottom: 10 }}><strong>Image URL:</strong> {detailProduct.image_url}</div>
+                                <button className="cancel-btn" style={{ marginTop: 18 }} onClick={() => setShowDetailModal(false)}>Close</button>
+                              </div>
+                            </div>
+                          )}
                     {/* Price Label Modal */}
                     {showLabelModal && labelProduct && (
                       <div className="modal-overlay" onClick={() => setShowLabelModal(false)}>
