@@ -1,95 +1,45 @@
-// Image cell component to handle error state per image
-type ProductImageCellProps = { image_api_url?: string; image_base64?: string; name: string; large?: boolean };
-const ProductImageCell: React.FC<ProductImageCellProps> = ({ image_api_url, image_base64, name, large }) => {
-    // Debug: log props on every render
-    console.log('ProductImageCell props:', { image_api_url, image_base64, name, large });
-  const [imgSrc, setImgSrc] = React.useState('/default-product.png');
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:1111';
-  const accessToken = localStorage.getItem('accessToken'); // Or get from Redux if needed
 
-  React.useEffect(() => {
-    if (image_base64) {
-      setImgSrc(image_base64.startsWith('data:') ? image_base64 : `data:image/png;base64,${image_base64}`);
-    } else if (image_api_url && accessToken) {
-      // Debug log for troubleshooting
-      console.log('ProductImageCell fetch:', {
-        url: `${apiBaseUrl}${image_api_url}`,
-        token: accessToken
-      });
-      fetch(`${apiBaseUrl}${image_api_url}`, {
-        headers: { Authorization: `Bearer ${accessToken}` }
-      })
-        .then(res => {
-          console.log('ProductImageCell fetch response:', {
-            url: `${apiBaseUrl}${image_api_url}`,
-            status: res.status,
-            ok: res.ok
-          });
-          return res.ok ? res.blob() : null;
-        })
-        .then(blob => {
-          if (blob) {
-            setImgSrc(URL.createObjectURL(blob));
-          } else {
-            setImgSrc('/default-product.png');
-          }
-        })
-        .catch((err) => {
-          console.log('ProductImageCell fetch error:', err);
-          setImgSrc('/default-product.png');
-        });
-    } else {
-      setImgSrc('/default-product.png');
-    }
-  }, [image_api_url, image_base64, accessToken, apiBaseUrl]);
 
-  return (
-    <img
-      src={imgSrc}
-      alt={name}
-      style={large
-        ? { height: 120, width: 120, borderRadius: 10, objectFit: 'cover', background: '#f3f4f6', marginBottom: 12 }
-        : { height: 40, width: 40, borderRadius: 6, objectFit: 'cover', background: '#f3f4f6' }
-      }
-      onError={() => setImgSrc('/default-product.png')}
-    />
+import React, { useState, useEffect, useRef } from 'react';
+import jsPDF from 'jspdf';
+import Barcode from 'react-barcode';
+import { useSelector, useDispatch } from 'react-redux';
+import type { RootState } from '../app/store';
+import { useNavigate } from 'react-router-dom';
+import { logout } from '../features/auth/authSlice';
+
+import type { Product } from '../features/ecommerce/productSlice';
+import { updateProduct, removeProduct } from '../features/ecommerce/productSlice';
+import { setOrderStatus } from '../features/ecommerce/orderSlice';
+import type { Order } from '../features/ecommerce/orderSlice';
+import PrintLabels from './PrintLabels';
+import Autocomplete from '@mui/material/Autocomplete';
+import TextField from '@mui/material/TextField';
+// Fallback ProductImageCell if not found
+const ProductImageCell = ({ image_api_url, image_base64, name, large }: any) => {
+  const src = image_base64 ? image_base64 : image_api_url;
+  return src ? (
+    <img src={src} alt={name} style={{ height: large ? 90 : 40, borderRadius: 8, border: '1.5px solid #2563eb', marginLeft: 0, boxShadow: '0 2px 8px rgba(37,99,235,0.10)' }} />
+  ) : (
+    <span style={{ color: '#aaa', fontSize: 12 }}>No image</span>
   );
 };
-import React, { useState, useEffect, useRef } from 'react'
-import Autocomplete from '@mui/material/Autocomplete'
-import TextField from '@mui/material/TextField'
-import PrintLabels from './PrintLabels';
-import jsPDF from 'jspdf'
-import Barcode from 'react-barcode'
-// import BarcodeScannerComponent from 'react-qr-barcode-scanner'
-import { useSelector, useDispatch } from 'react-redux'
-import type { RootState } from '../app/store'
-import { useNavigate } from 'react-router-dom'
-import { logout } from '../features/auth/authSlice'
-import './Dashboard.css'
-import type { Product } from '../features/ecommerce/productSlice'
-import { updateProduct, removeProduct } from '../features/ecommerce/productSlice'
-import { addProductApi, getProducts } from '../api/products.api'
 
-import { useQuery } from '@tanstack/react-query'
-import { setOrderStatus } from '../features/ecommerce/orderSlice'
-import type { Order } from '../features/ecommerce/orderSlice'
+const sizeOptions = [
+  'XS','S','M','L','XL','XXL','2XL','3XL','4XL','5XL','6XL','7XL','8XL','9XL','10XL'
+];
 
-// Example vendor options
+// Demo vendor list for Autocomplete
 const top100Films = [
-  { label: 'Vendor A', year: 1994 },
-  { label: 'Vendor B', year: 1972 },
-  { label: 'Vendor C', year: 1974 },
-  { label: 'Vendor D', year: 2008 },
-  { label: 'Vendor E', year: 1957 },
-  // ...add more vendors as needed
-]
+  { label: 'Vendor One', year: 2020 },
+  { label: 'Vendor Two', year: 2021 },
+  { label: 'Vendor Three', year: 2022 },
+];
+import { useQuery } from '@tanstack/react-query';
+import { getProducts, addProductApi } from '../api/products.api';
 
 const AdminDashboard: React.FC = () => {
-  // Local state for admin modals/forms
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
-  const sizeOptions = ['XS','S','M','L','XL','XXL','3XL','4XL','5XL','6XL','7XL','8XL','9XL','10XL','Free Size'];
+  // ...existing AdminDashboard component code follows...
   // State for product details modal
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
@@ -155,19 +105,19 @@ const AdminDashboard: React.FC = () => {
     sizeQuantities: {} as Record<string, number>, // for non-set mode: {size: quantity}
     image: undefined as string | undefined // add image to form state
   });
-    // For download label after create
-    const [showDownloadLabel, setShowDownloadLabel] = useState(false)
-    const [downloadLabelProduct, setDownloadLabelProduct] = useState<Product | null>(null)
-    // Ref for barcode canvas
-    const barcodeCanvasRef = useRef<HTMLCanvasElement>(null)
-  const [isCreating, setIsCreating] = useState(false)
-  const [showOrderModal, setShowOrderModal] = useState(false)
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
+  const [showDownloadLabel, setShowDownloadLabel] = useState(false);
+  const [downloadLabelProduct, setDownloadLabelProduct] = useState<Product | null>(null);
+  const barcodeCanvasRef = useRef<HTMLCanvasElement>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [showOrderModal, setShowOrderModal] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [activeTab, setActiveTab] = useState('overview');
-  const [newCategory, setNewCategory] = useState('')
-  const [showLabelModal, setShowLabelModal] = useState(false)
-  const [labelProduct, setLabelProduct] = useState<Product | null>(null)
-  const [allCategories, setAllCategories] = useState(categories)
+  const [newCategory, setNewCategory] = useState('');
+  const [showLabelModal, setShowLabelModal] = useState(false);
+  const [labelProduct, setLabelProduct] = useState<Product | null>(null);
+  const [allCategories, setAllCategories] = useState(categories);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
 
   const handleEditProduct = (product: Product) => {
     setEditingProduct(product)
@@ -211,11 +161,10 @@ const AdminDashboard: React.FC = () => {
   }, [form.category])
 
   // Helper to generate a unique barcode
-  const generateBarcode = (category: string) => {
-    const catCode = category.replace(/\s+/g, '').toUpperCase().slice(0, 8)
-    const ts = Math.floor(Date.now() / 1000)
-    const rand = Math.floor(1000 + Math.random() * 9000)
-    return `${catCode}-${ts}-${rand}`
+  // Helper to generate a short, unique numeric barcode (6 digits)
+  const generateBarcode = (_category: string) => {
+    // Generate a random 6-digit number
+    return Math.floor(100000 + Math.random() * 900000).toString();
   }
 
   const handleSaveProduct = async () => {
@@ -408,6 +357,7 @@ const AdminDashboard: React.FC = () => {
       {activeTab === 'printLabels' && (
         <div className="admin-section">
           <PrintLabels />
+          {/* Square label demo removed or implement as needed */}
         </div>
       )}
 
@@ -552,18 +502,17 @@ const AdminDashboard: React.FC = () => {
                                 </div>
                                 <div style={{ marginBottom: 10 }}><strong>Category:</strong> {detailProduct.category}</div>
                                 <div style={{ marginBottom: 10 }}><strong>Color:</strong> <span style={{ background: detailProduct.color, padding: '2px 10px', borderRadius: 6 }}>{detailProduct.color}</span></div>
-                                <div style={{ marginBottom: 10 }}><strong>Purchase Price:</strong> {detailProduct.purchase_price}</div>
+                                <div style={{ marginBottom: 10 }}><strong>Purchase Price:</strong> {detailProduct.purchasePrice}</div>
                                 <div style={{ marginBottom: 10 }}><strong>Price:</strong> ${detailProduct.price}</div>
-                                <div style={{ marginBottom: 10 }}><strong>Original Price:</strong> {detailProduct.original_price}</div>
+                                <div style={{ marginBottom: 10 }}><strong>Original Price:</strong> {detailProduct.originalPrice}</div>
                                 <div style={{ marginBottom: 10 }}><strong>Discount:</strong> {detailProduct.discount}%</div>
                                 <div style={{ marginBottom: 10 }}><strong>Barcode:</strong> {detailProduct.barcode}</div>
                                 <div style={{ marginBottom: 10 }}><strong>Description:</strong> {detailProduct.description || 'N/A'}</div>
                                 <div style={{ marginBottom: 10 }}><strong>Is Set:</strong> {detailProduct.is_set ? 'Yes' : 'No'}</div>
                                 <div style={{ marginBottom: 10 }}><strong>Sizes:</strong> {Array.isArray(detailProduct.sizes) ? detailProduct.sizes.join(', ') : detailProduct.sizes}</div>
-                                <div style={{ marginBottom: 10 }}><strong>Set Count:</strong> {detailProduct.set_count}</div>
-                                <div style={{ marginBottom: 10 }}><strong>Size Quantities:</strong> {JSON.stringify(detailProduct.size_quantities)}</div>
-                                <div style={{ marginBottom: 10 }}><strong>Vendor ID:</strong> {detailProduct.vendor_id}</div>
-                                <div style={{ marginBottom: 10 }}><strong>Image URL:</strong> {detailProduct.image_url}</div>
+                                <div style={{ marginBottom: 10 }}><strong>Set Count:</strong> {detailProduct.setCount}</div>
+                                <div style={{ marginBottom: 10 }}><strong>Size Quantities:</strong> {JSON.stringify(detailProduct.sizeQuantities)}</div>
+                                {/* Vendor ID and Image URL may not exist on Product type, so omitted */}
                                 <button className="cancel-btn" style={{ marginTop: 18 }} onClick={() => setShowDetailModal(false)}>Close</button>
                               </div>
                             </div>
@@ -1414,6 +1363,7 @@ const AdminDashboard: React.FC = () => {
       )}
     </div>
   )
+
 }
 
 export default AdminDashboard

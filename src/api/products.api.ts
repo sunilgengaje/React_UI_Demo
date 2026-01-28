@@ -20,7 +20,7 @@ export interface Product {
   image?: string;
 }
 
-const API_BASE = 'http://localhost:1111/api';
+const API_BASE = import.meta.env.VITE_API_BASE_URL ? `${import.meta.env.VITE_API_BASE_URL}/api` : 'http://localhost:1111/api';
 
 // Fetch the latest product
 export async function getLatestProduct() {
@@ -33,7 +33,24 @@ export async function addProductApi(product: any) {
   return response.data;
 }
 
+
+
+// Fetch all products (legacy, used in AdminDashboard)
 export async function getProducts(): Promise<Product[]> {
-  const response = await axiosClient.get<Product[]>(`${API_BASE}/products`);
+  const response = await axiosClient.get(`${API_BASE}/products`);
+  // If your backend returns { status, data, message }, extract data
+  if (response.data && response.data.data) {
+    return response.data.data;
+  }
+  return response.data;
+}
+
+// Fetch all product barcodes for bulk printing
+export async function getProductBarcodes(): Promise<Product[]> {
+  const response = await axiosClient.get(`${API_BASE}/product-barcodes`);
+  // If your backend returns { status, data, message }, extract data
+  if (response.data && response.data.data) {
+    return response.data.data;
+  }
   return response.data;
 }

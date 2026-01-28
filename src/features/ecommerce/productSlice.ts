@@ -1,4 +1,5 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
+import { createSlice, type PayloadAction, createAsyncThunk } from '@reduxjs/toolkit'
+import { getProducts as fetchProductsApi } from '../../api/products.api';
 
 export interface Product {
   id: string;
@@ -18,10 +19,24 @@ export interface Product {
   image?: string;
 }
 interface ProductState {
-  products: Product[]
-  categories: string[]
-  selectedCategory: string
+  products: Product[];
+  categories: string[];
+  selectedCategory: string;
+  loading: boolean;
+  error: string | null;
 }
+
+export const fetchProducts = createAsyncThunk<Product[], void, { rejectValue: string }>(
+  'products/fetchProducts',
+  async (_, { rejectWithValue }) => {
+    try {
+      const data = await fetchProductsApi();
+      return data as Product[];
+    } catch (err: any) {
+      return rejectWithValue(err?.message || 'Failed to fetch products');
+    }
+  }
+);
 
 const initialState: ProductState = {
   products: [
@@ -196,6 +211,8 @@ const initialState: ProductState = {
   ],
   categories: ['All', 'Casual Wear', 'Party Wear', 'Beach Wear', 'Ethnic Wear'],
   selectedCategory: 'All',
+  loading: false,
+  error: null,
 }
 
 const productSlice = createSlice({
@@ -218,6 +235,22 @@ const productSlice = createSlice({
     addProduct: (state, action: PayloadAction<Product>) => {
       state.products.push(action.payload)
     },
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchProducts.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(fetchProducts.fulfilled, (state, action: PayloadAction<Product[]>) => {
+        state.products = action.payload;
+        state.loading = false;
+        state.error = null;
+      })
+      .addCase(fetchProducts.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload || 'Failed to fetch products';
+      });
   },
 })
 

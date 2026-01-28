@@ -8,14 +8,16 @@ import type { RootState } from '../app/store'
 // Home page import kept for reference; root now redirects to /shop
 import LoginPage from '../pages/LoginPage'
 // import Dashboard from '../pages/Dashboard'
-import Shop from '../pages/Shop'
+import Shop from '../pages/Shop.tsx'
 import Cart from '../pages/Cart'
 import Checkout from '../pages/Checkout'
 import OrderReceipt from '../pages/OrderReceipt'
 
+
 import AdminDashboard from '../pages/AdminDashboard'
 import SaleDashboard from '../pages/SaleDashboard'
 import OfflineSaleDashboard from '../pages/OfflineSaleDashboard'
+import PrintLabels from '../pages/PrintLabels'
 
 import InvoiceSettingsPage from '../pages/InvoiceSettingsPage'
 import WholesalerDashboard from '../pages/WholesalerDashboard'
@@ -126,6 +128,14 @@ const AppRoutes: React.FC = () => {
           </RequireAuth>
         }
       />
+        <Route
+          path="/print-labels"
+          element={
+            <RequireAuth>
+              <PrintLabels />
+            </RequireAuth>
+          }
+        />
       {/* 404 */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
