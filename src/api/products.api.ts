@@ -1,4 +1,13 @@
 
+// Fetch product by ID (for Quick View)
+export async function getProductById(productId: string) {
+  const response = await axiosClient.get(`${API_BASE}/products/${productId}`);
+  if (response.data && response.data.data) {
+    return response.data.data;
+  }
+  return response.data;
+}
+
 import axiosClient from './axiosClient';
 
 // Duplicate Product type for runtime compatibility (avoid 'import type' for Vite/esbuild)
